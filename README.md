@@ -18,8 +18,13 @@ so nobody copies logs by hand.
 - `replay logs TASK-123 --attach [--device <udid>]`: read the unified log of the app already running on the booted
   simulator. `print()` output from an app run in Xcode goes to Xcode's console, so log with `Logger` or `os_log`, or
   run without `--attach`.
+- `replay compare <runA> <runB> [--tag <tag>] [--markdown] [--all]`: what changed between two runs, such as a run
+  before a fix and one after. A run is its number, or `last` or `previous` for the tag (by default the newest run's).
+  Lines pair by their label, the part up to the first `:` or `=` (or, without one, the line with its numbers and ids left
+  out), not by position, so `[CART-7] subtotal: 0.0` before and `[CART-7] subtotal: 42.0` after show as one
+  change; a repeated label pairs equal values first, then the rest in order. `--markdown` prints a summary and a table to paste into a pull request.
 - `replay mcp [folder]`: serve the agent's tools over stdio: `run_and_collect(tag, seconds?)`, `tail(tag, seconds)`,
-  `get_run(runId)`, `list_runs(tag?)`, and the debug log tools below.
+  `get_run(runId)`, `list_runs(tag?)`, `compare_runs(runA?, runB?, tag?)`, and the debug log tools below.
 - `replay logs add <tag> <file>:<line> [message] [--expression <code>]`, `replay logs list [tag]` and
   `replay logs remove [tag]`: add, list and remove debug logs in the project in the current folder.
 - `replay logs check`: fail while any debug log is still in the code. `add`, `list`, `remove` and `check` are commands here, so they
@@ -28,7 +33,9 @@ so nobody copies logs by hand.
 ## Debug logs
 
 Your coding agent can add the tagged lines itself and take them out when it's done, so no debug line is left behind:
-`add_debug_log(tag, file, line, expression?, message?)` → `run_and_collect(tag)` → read the lines and fix → `remove_debug_logs(tag?)`.
+`add_debug_log(tag, file, line, expression?, message?)` → `run_and_collect(tag)` → read the lines and fix →
+`run_and_collect(tag)` again → `compare_runs()`, whose markdown goes in its final message as the proof →
+`remove_debug_logs(tag?)`.
 
 A debug log is one log line in the file's own idiom, above the line you name and indented like it, ending in a marker:
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { compare } from "./compare.js";
 import { logs } from "./logs.js";
 import { mcp } from "./mcp.js";
 import { reply } from "./reply.js";
@@ -9,6 +10,7 @@ const packageSchema = z.object({ version: z.string() });
 
 const COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<void>> = new Map([
   ["logs", logs],
+  ["compare", compare],
   ["mcp", mcp],
 ]);
 

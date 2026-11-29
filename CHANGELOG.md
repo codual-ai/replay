@@ -15,3 +15,5 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Debug logs: `add_debug_log`, `list_debug_logs` and `remove_debug_logs` for the agent, and `replay logs add|list|remove|check`,
   add tagged log lines to Swift, Kotlin, Java, JavaScript and TypeScript source, marked so removing them leaves
   the code exactly as it was.
+- `replay compare <runA> <runB>` and the agent's `compare_runs`: what changed between two runs, lines paired by
+  label rather than position, with `--markdown` for a pull request.

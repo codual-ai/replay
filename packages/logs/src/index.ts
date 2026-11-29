@@ -1,3 +1,5 @@
+export { compareRuns, parseRunRef } from "./compare/compare-runs.js";
+export { comparisonMarkdown, comparisonText } from "./compare/compare-text.js";
 export { addedReport, debugLogList, listReport, removalReport } from "./debug-logs/debug-log-text.js";
 export {
   addDebugLog,

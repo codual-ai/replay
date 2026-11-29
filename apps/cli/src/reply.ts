@@ -13,6 +13,10 @@ Usage:
       List or remove Replay's debug logs in the project in the current folder.
   replay logs check
       Fail while any debug log is still in the code, as in a pre-commit hook.
+  replay compare <runA> <runB> [folder] [--tag <tag>] [--markdown] [--all]
+      Show what changed between two runs, pairing lines by their label, such as subtotal:. A run is its
+      number, or last or previous for the tag; the older run is the one before. --markdown prints it for
+      a pull request, and --all lists the unchanged lines too.
   replay mcp [folder]
       Serve the tools your coding agent adds debug logs and reads runs with, over MCP on stdin and stdout.
   replay [options]

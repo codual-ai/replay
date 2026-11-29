@@ -2,6 +2,8 @@ import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { compareRuns, runRefSchema } from "./compare/compare-runs.js";
+import { comparisonMarkdown } from "./compare/compare-text.js";
 import { addedReport, listReport, removalReport } from "./debug-logs/debug-log-text.js";
 import {
   addDebugLog,
@@ -31,7 +33,7 @@ export const ATTACH_NOTE =
 
 /** How the agent's tools fit together, for the server's instructions. */
 export const DEBUG_LOOP =
-  "To see what the app does: add_debug_log for each value you need, all with one tag; run_and_collect with that tag; read the lines and fix the code; repeat as needed. Before finishing, always call remove_debug_logs so no debug lines are left in the code.";
+  "To see what the app does: add_debug_log for each value you need, all with one tag; run_and_collect with that tag; read the lines and fix the code; repeat as needed. After the fix, run_and_collect again, then compare_runs, and put its markdown in your final message as the proof. Before finishing, always call remove_debug_logs so no debug lines are left in the code.";
 
 /** Registers Replay's tools for the app in `folder`; every result is text, and errors come back as text too. */
 export function registerTools(server: McpServer, folder: string): void {
@@ -90,7 +92,25 @@ export function registerTools(server: McpServer, folder: string): void {
         );
       }),
   );
+  registerCompareTool(server, folder);
   registerDebugLogTools(server, folder);
+}
+
+function registerCompareTool(server: McpServer, folder: string): void {
+  server.registerTool(
+    "compare_runs",
+    {
+      description:
+        "Compares two saved runs, by default the tag's last two, pairing lines by their label (such as `subtotal:`) rather than position. Returns markdown for a pull request: what changed, what's new, what's gone. The older run is the one before.",
+      inputSchema: z.strictObject({
+        runA: runRefSchema.optional(),
+        runB: runRefSchema.optional(),
+        tag: tagSchema.optional(),
+      }),
+    },
+    (request) =>
+      answer(async () => `${LINES_NOTE}\n\n${comparisonMarkdown(await compareRuns(folder, request))}`),
+  );
 }
 
 function registerDebugLogTools(server: McpServer, folder: string): void {

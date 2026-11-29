@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { type LogLine, mergeByTime } from "../src/lines.js";
 import { saveRun } from "../src/runs.js";
 import { parseTag } from "../src/tag.js";
-import { registerTools } from "../src/tools.js";
+import { DEBUG_LOOP, registerTools } from "../src/tools.js";
 import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
 import { project } from "./helpers/project.js";
 import {
@@ -158,17 +158,59 @@ describe("the agent's tools", () => {
     expect(rest).toHaveLength(199);
   });
 
+  it("compare_runs returns the tag's last two runs as markdown, kept under its size limit", async () => {
+    const folder = await tempFolder();
+    const rows = (value: string) =>
+      Array.from({ length: 2_000 }, (_, index) =>
+        line("2026-11-29T12:00:00.000Z", "print", `[TASK-123] row ${index}: ${value}`),
+      );
+    await saveRun(folder, tag, rows("before"));
+    await saveRun(folder, tag, rows("after"));
+    const { text, isError } = await callText(await connect(folder), "compare_runs", {});
+    expect(isError).toBe(false);
+    const [note, , heading, warning, , header, , first] = text.split("\n");
+    expect([note, heading, warning, header, first]).toEqual([
+      NOTE,
+      "**Run 1 → run 2 · TASK-123** · 2000 lines changed · 0 new · 0 gone · 0 unchanged",
+      "> `Every paired line changed; the values may include ids or times.`",
+      "| Line | Before | After |",
+      "| `row 0:` | `before` | `after` |",
+    ]);
+    expect(text.length).toBeLessThan(20_100);
+    expect(text).toMatch(/\n\n\d+ more rows not shown\.$/);
+  });
+
+  it("compare_runs says why it can't compare", async () => {
+    const folder = await tempFolder();
+    await saveRun(folder, tag, [line("2026-11-29T12:00:00.000Z", "log", "[TASK-123] paid")]);
+    expect(
+      await callText(await connect(folder), "compare_runs", { runA: "previous", tag: "TASK-123" }),
+    ).toEqual({
+      text: "There is only one run for TASK-123, run 1; run it again after the fix to compare.",
+      isError: true,
+    });
+  });
+
   it("tells the agent the loop: add debug logs, run, read, then remove them before finishing", async () => {
     const { tools } = await (await connect(await tempFolder())).listTools();
     const described = new Map(tools.map((tool) => [tool.name, tool.description ?? ""]));
     expect([...described.keys()]).toEqual(
-      expect.arrayContaining(["add_debug_log", "list_debug_logs", "remove_debug_logs", "run_and_collect"]),
+      expect.arrayContaining([
+        "add_debug_log",
+        "compare_runs",
+        "list_debug_logs",
+        "remove_debug_logs",
+        "run_and_collect",
+      ]),
     );
     expect(described.get("add_debug_log")).toContain(
       "Then call run_and_collect with the same tag, and remove_debug_logs",
     );
     expect(described.get("run_and_collect")).toContain("remove them with remove_debug_logs when done");
     expect(described.get("remove_debug_logs")).toContain("call it before finishing");
+    expect(DEBUG_LOOP).toContain(
+      "After the fix, run_and_collect again, then compare_runs, and put its markdown in your final message",
+    );
     const addDebugLog = tools.find((tool) => tool.name === "add_debug_log");
     expect(addDebugLog?.inputSchema.required).toEqual(["tag", "file", "line"]);
     expect(Object.keys(addDebugLog?.inputSchema.properties ?? {})).toEqual([
