@@ -4,30 +4,30 @@ import { hasCode } from "@codual/replay-runner";
 import { z } from "zod";
 import { parseJson } from "../json.js";
 import { tagSchema } from "../tag.js";
-import { PROBE_ID } from "./marker.js";
+import { DEBUG_LOG_ID } from "./marker.js";
 import { replayFolderInside } from "./project-file.js";
 import { editText } from "./text-file.js";
 
-const LEDGER_NAME = ".replay/probes.json";
-const EMPTY_LEDGER = `${JSON.stringify({ probes: [] })}\n`;
+const LEDGER_NAME = ".replay/debug-logs.json";
+const EMPTY_LEDGER = `${JSON.stringify({ debugLogs: [] })}\n`;
 
-const probeSchema = z.object({
-  id: z.string().regex(PROBE_ID),
+const debugLogSchema = z.object({
+  id: z.string().regex(DEBUG_LOG_ID),
   tag: tagSchema,
   /** The file's path from the project folder, with `/` between parts. */
   file: z.string().min(1),
-  /** The hash of the probe's line as added, without its indentation, so a changed line is told apart. */
+  /** The hash of the debug log's line as added, without its indentation, so a changed line is told apart. */
   hash: z.string(),
 });
-const ledgerSchema = z.object({ probes: z.array(probeSchema) });
+const ledgerSchema = z.object({ debugLogs: z.array(debugLogSchema) });
 
-/** A probe Replay added: a tagged log line in a project file, marked with its id. */
-export type Probe = z.infer<typeof probeSchema>;
+/** A debug log Replay added: a tagged log line in a project file, marked with its id. */
+export type DebugLog = z.infer<typeof debugLogSchema>;
 
 const ledgerPath = (folder: string) => path.join(folder, ...LEDGER_NAME.split("/"));
 
-/** The project's probes; none when the list doesn't exist yet. Fails when it can't be read, so no probe is forgotten. */
-export async function readLedger(folder: string): Promise<Probe[]> {
+/** The project's debug logs; none when the list doesn't exist yet. Fails when it can't be read, so no debug log is forgotten. */
+export async function readLedger(folder: string): Promise<DebugLog[]> {
   const text = await readFile(ledgerPath(folder), "utf8").catch((error: unknown) => {
     if (hasCode(error, "ENOENT")) return undefined;
     throw error;
@@ -35,8 +35,11 @@ export async function readLedger(folder: string): Promise<Probe[]> {
   return text === undefined ? [] : parseLedger(text);
 }
 
-/** Changes the list of probes as it is on disk when written, so a change made meanwhile by another run is kept. */
-export async function updateLedger(folder: string, change: (probes: Probe[]) => Probe[]): Promise<void> {
+/** Changes the list of debug logs as it is on disk when written, so a change made meanwhile by another run is kept. */
+export async function updateLedger(
+  folder: string,
+  change: (debugLogs: DebugLog[]) => DebugLog[],
+): Promise<void> {
   const file = await ledgerInside(folder);
   await writeFile(file, EMPTY_LEDGER, { flag: "wx" }).catch((error: unknown) => {
     if (!hasCode(error, "EEXIST")) throw error;
@@ -45,15 +48,15 @@ export async function updateLedger(folder: string, change: (probes: Probe[]) => 
     file,
     LEDGER_NAME,
     path.dirname(file),
-    (text) => `${JSON.stringify({ probes: change(parseLedger(text)) }, null, 2)}\n`,
+    (text) => `${JSON.stringify({ debugLogs: change(parseLedger(text)) }, null, 2)}\n`,
   );
 }
 
-function parseLedger(text: string): Probe[] {
+function parseLedger(text: string): DebugLog[] {
   const parsed = ledgerSchema.safeParse(parseJson(text));
   if (!parsed.success)
-    throw new Error(`${LEDGER_NAME} can't be read; remove the probes' marked lines by hand.`);
-  return parsed.data.probes;
+    throw new Error(`${LEDGER_NAME} can't be read; remove the debug logs' marked lines by hand.`);
+  return parsed.data.debugLogs;
 }
 
 /** The ledger's path, once `.replay` is known to be the project's own and the ledger, if any, a plain file. */

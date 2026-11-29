@@ -20,6 +20,10 @@ describe("tags", () => {
     expect(() => parseTag(text)).toThrow("A tag is 1 to 64 letters, digits, dots, dashes or underscores");
   });
 
+  it.each(["add", "list", "remove", "check"])("refuses %s, which replay logs takes as a command", (text) => {
+    expect(() => parseTag(text)).toThrow("add, list, remove and check are commands, so they can't be tags.");
+  });
+
   it("matches the tag in brackets only, not a longer tag that starts the same", () => {
     const tag = parseTag("TASK-123");
     expect(hasTag("[TASK-123] cart total: 42", tag)).toBe(true);

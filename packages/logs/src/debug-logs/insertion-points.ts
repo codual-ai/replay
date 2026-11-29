@@ -11,7 +11,7 @@ const COMMENT_LINE = /^(?:\/\/|\/\*|\*)/;
 const CONTROL_HEAD = /^(?:\}\s*)?(?:(?:else\s+)?if|for|while|when|switch|guard)\b|(?:^|[\s}])else$/;
 const COMPLETE_ENDING = /[{};]$/;
 
-/** Why a probe can't go above the line, or undefined when a statement can go there. */
+/** Why a debug log can't go above the line, or undefined when a statement can go there. */
 export type Refusal =
   | "is inside a comment"
   | "is inside a string"
@@ -19,7 +19,7 @@ export type Refusal =
   | "is the body of the control statement above";
 
 /**
- * For each line, why a probe can't go above it. A line is refused inside a comment or string, when it carries on the
+ * For each line, why a debug log can't go above it. A line is refused inside a comment or string, when it carries on the
  * line before (a `.modifier`, `)`, `else`, an operator), or when the code line before it ends open (`(`, `,`, `=`, an
  * operator, or a JSX tag), or when it is the body of an unbraced `if`, `else`, `for` or `while`. This is a cheap check, not a parser: a line after a trailing comment may still be misread.
  */
@@ -50,7 +50,7 @@ function refusalFor(place: Place | undefined, line: string, previousCode: string
   return undefined;
 }
 
-/** The line, from 1, nearest to `line` that a probe can go above, or undefined when there is none. */
+/** The line, from 1, nearest to `line` that a debug log can go above, or undefined when there is none. */
 export function nearestAllowed(refused: readonly (Refusal | undefined)[], line: number): number | undefined {
   for (let distance = 1; distance < refused.length; distance++) {
     for (const candidate of [line + distance, line - distance])

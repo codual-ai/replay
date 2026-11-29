@@ -10,11 +10,16 @@ import {
   runPath,
   runTitle,
 } from "@codual/replay-logs";
+import { debugLogs, isDebugLogCommand } from "./debug-logs.js";
 
 const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
-/** `replay logs <tag> [folder]`: shows and saves the app's lines holding the tag, launched or attached to. */
+/**
+ * `replay logs <tag> [folder]`: shows and saves the app's lines holding the tag, launched or attached to. `replay logs
+ * add|list|remove|check` manage debug logs instead.
+ */
 export async function logs(args: readonly string[]): Promise<void> {
+  if (isDebugLogCommand(args[0])) return debugLogs(args);
   const { positionals, values } = parseArgs({
     args: [...args],
     allowPositionals: true,

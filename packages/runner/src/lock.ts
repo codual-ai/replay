@@ -1,6 +1,6 @@
 // TODO: switch to @codual/runner once it is published. Copied from Constellation's runner; changes: the busy message names Replay,
 // `hasCode` is exported, a stale lock is reclaimed under a second lock, so a live run's lock is never moved, and `tryLock`
-// takes any lock file, for Replay's probe list too.
+// takes any lock file, for Replay's debug log list too.
 import { randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";

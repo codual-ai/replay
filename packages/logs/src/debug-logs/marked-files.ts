@@ -22,7 +22,7 @@ export interface MarkedFiles {
 }
 
 /**
- * The project's source files holding Replay's marker, so a probe missing from the list is still found. In a git
+ * The project's source files holding Replay's marker, so a debug log missing from the list is still found. In a git
  * repository it asks git, which skips ignored files; elsewhere it walks the project, past the folders Replay never
  * edits, symlinks, and files too big or binary for Replay to have edited.
  */
@@ -30,10 +30,10 @@ export async function markedFiles(folder: string): Promise<MarkedFiles> {
   const root = await realpath(folder);
   const fromGit = await gitMarkedFiles(root);
   const found = fromGit ?? (await walkedMarkedFiles(root));
-  return { ...found, files: found.files.filter(isProbeTarget) };
+  return { ...found, files: found.files.filter(isDebugLogTarget) };
 }
 
-const isProbeTarget = (name: string) =>
+const isDebugLogTarget = (name: string) =>
   languageOf(name) !== undefined && !name.split("/").some((part) => OFF_LIMITS.has(part));
 
 /** The tracked and untracked, not ignored, text files holding the marker; undefined outside a git repository. */
@@ -60,7 +60,7 @@ async function walkedMarkedFiles(root: string): Promise<MarkedFiles> {
     for (const entry of await readdir(path.join(root, folder), { withFileTypes: true })) {
       const name = folder === "" ? entry.name : `${folder}/${entry.name}`;
       if (entry.isDirectory() && !OFF_LIMITS.has(entry.name)) folders.push(name);
-      else if (entry.isFile() && isProbeTarget(name)) {
+      else if (entry.isFile() && isDebugLogTarget(name)) {
         if (++walked > MAX_WALKED_FILES)
           return { files, notes: [`Looked through the first ${MAX_WALKED_FILES} source files only.`] };
         if (await holdsMarker(path.join(root, name))) files.push(name);

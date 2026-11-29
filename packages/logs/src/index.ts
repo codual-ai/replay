@@ -1,6 +1,11 @@
+export { addedReport, debugLogList, listReport, removalReport } from "./debug-logs/debug-log-text.js";
+export {
+  addDebugLog,
+  debugLogRequestSchema,
+  listDebugLogs,
+  removeDebugLogs,
+} from "./debug-logs/debug-logs.js";
 export { displayLine, type LogLine } from "./lines.js";
-export { addedReport, listReport, probeList, removalReport } from "./probes/probe-text.js";
-export { addProbe, listProbes, probeRequestSchema, removeProbes } from "./probes/probes.js";
 export { recordAttached, recordLaunch } from "./record.js";
 export { runPath, runTitle } from "./runs.js";
 export { parseTag } from "./tag.js";

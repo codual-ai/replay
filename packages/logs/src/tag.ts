@@ -2,10 +2,17 @@ import { z } from "zod";
 
 const TAG = /^[A-Za-z0-9._-]{1,64}$/;
 
+/** Words `replay logs` takes as commands, so they can't be tags. */
+const COMMAND_WORDS: ReadonlySet<string> = new Set(["add", "list", "remove", "check"]);
+
 /** A task tag such as TASK-123: letters, digits, dots, dashes and underscores only, so it is safe in a predicate. */
 export const tagSchema = z
   .string()
   .regex(TAG, "A tag is 1 to 64 letters, digits, dots, dashes or underscores, such as TASK-123.")
+  .refine(
+    (tag) => !COMMAND_WORDS.has(tag),
+    "add, list, remove and check are commands, so they can't be tags.",
+  )
   .brand<"Tag">();
 export type Tag = z.infer<typeof tagSchema>;
 

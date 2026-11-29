@@ -6,15 +6,15 @@ Usage:
       from print() and the unified log, until the app exits or Ctrl+C. Saves them in .replay/runs.
   replay logs <tag> [folder] --attach [--device <udid>]
       Read the unified log of the app already running on the booted simulator instead.
-  replay mcp [folder]
-      Serve the tools your coding agent adds probes and reads runs with, over MCP on stdin and stdout.
-  replay probes add <tag> <file>:<line> [message] [--expression <code>]
+  replay logs add <tag> <file>:<line> [message] [--expression <code>]
       Add a log line holding [tag] above the line, marked so Replay can remove exactly it.
-  replay probes list [tag]
-  replay probes remove [tag]
-      List or remove Replay's probes in the project in the current folder.
-  replay probes check
-      Fail while any probe is still in the code, as in a pre-commit hook.
+  replay logs list [tag]
+  replay logs remove [tag]
+      List or remove Replay's debug logs in the project in the current folder.
+  replay logs check
+      Fail while any debug log is still in the code, as in a pre-commit hook.
+  replay mcp [folder]
+      Serve the tools your coding agent adds debug logs and reads runs with, over MCP on stdin and stdout.
   replay [options]
 
 Options:

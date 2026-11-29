@@ -19,29 +19,30 @@ so nobody copies logs by hand.
   simulator. `print()` output from an app run in Xcode goes to Xcode's console, so log with `Logger` or `os_log`, or
   run without `--attach`.
 - `replay mcp [folder]`: serve the agent's tools over stdio: `run_and_collect(tag, seconds?)`, `tail(tag, seconds)`,
-  `get_run(runId)`, `list_runs(tag?)`, and the probe tools below.
-- `replay probes add <tag> <file>:<line> [message] [--expression <code>]`, `replay probes list [tag]` and
-  `replay probes remove [tag]`: add, list and remove probes in the project in the current folder.
-- `replay probes check`: fail while any probe is still in the code.
+  `get_run(runId)`, `list_runs(tag?)`, and the debug log tools below.
+- `replay logs add <tag> <file>:<line> [message] [--expression <code>]`, `replay logs list [tag]` and
+  `replay logs remove [tag]`: add, list and remove debug logs in the project in the current folder.
+- `replay logs check`: fail while any debug log is still in the code. `add`, `list`, `remove` and `check` are commands here, so they
+  can't be tags.
 
-## Probes
+## Debug logs
 
 Your coding agent can add the tagged lines itself and take them out when it's done, so no debug line is left behind:
-`add_probe(tag, file, line, expression?, message?)` → `run_and_collect(tag)` → read the lines and fix → `remove_probes(tag?)`.
+`add_debug_log(tag, file, line, expression?, message?)` → `run_and_collect(tag)` → read the lines and fix → `remove_debug_logs(tag?)`.
 
-A probe is one log line in the file's own idiom, above the line you name and indented like it, ending in a marker:
+A debug log is one log line in the file's own idiom, above the line you name and indented like it, ending in a marker:
 
 ```swift
-let _ = print("[TASK-123] total: \(cart.total)") // replay-probe:3f9a01c27be4d590
+let _ = print("[TASK-123] total: \(cart.total)") // replay-log:3f9a01c27be4d590
 ```
 
-Kotlin gets `println`, Java `System.out.println`, and JavaScript and TypeScript `console.log`. Probes are listed in
-`.replay/probes.json`. The marker's id checks the statement it was written with, so removing one deletes its line
+Kotlin gets `println`, Java `System.out.println`, and JavaScript and TypeScript `console.log`. Debug logs are listed in
+`.replay/debug-logs.json`. The marker's id checks the statement it was written with, so removing one deletes its line
 only if, indentation aside, it is still exactly that statement and the marker is its trailing comment on a line
-of code (not in a string or comment), so removing every probe leaves `git diff` as it was before. A probe line edited since is left
-in place and listed for you to remove by hand. Probe edits take a lock in `.replay`, so the CLI and the agent never
+of code (not in a string or comment), so removing every debug log leaves `git diff` as it was before. A debug log line edited since is left
+in place and listed for you to remove by hand. Debug log edits take a lock in `.replay`, so the CLI and the agent never
 lose each other's entries. `remove` and `check` also look for the marker as a line's trailing comment, through
-`git grep` in a git repository (so ignored files are skipped) or the project's source files otherwise, so a probe
+`git grep` in a git repository (so ignored files are skipped) or the project's source files otherwise, so a debug log
 missing from the list, or in a renamed or copied file, is still found, and removed if it still reads as Replay
 wrote it. A file holding the marker that can't be read makes `check` fail.
 
@@ -52,12 +53,12 @@ operator), one after a line ending open (`(`, `,`, `=`, an operator, a JSX tag),
 `if`, `else`, `for`, `while` or `guard`, and names the nearest line it would take. These are cheap checks, not a parser: a trailing comment can hide an open line, and in JavaScript
 quotes in a regular expression or inside `${}` aren't followed, so name a line where a statement can go.
 
-To stop a commit while probes remain, add this to `.git/hooks/pre-commit` and make it executable; Replay never
+To stop a commit while debug logs remain, add this to `.git/hooks/pre-commit` and make it executable; Replay never
 installs hooks itself:
 
 ```sh
 #!/bin/sh
-exec replay probes check
+exec replay logs check
 ```
 
 ## Packages

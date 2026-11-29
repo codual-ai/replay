@@ -1,7 +1,7 @@
 import path from "node:path";
 import { blockComment, type Construct, lineComment, quoted } from "./constructs.js";
 
-/** How a language comments, quotes and logs, as far as adding a probe needs. */
+/** How a language comments, quotes and logs, as far as adding a debug log needs. */
 export interface Language {
   constructs: readonly Construct[];
   /** The log statement for `label`, with the value of `expression` after it when there is one. */
@@ -76,8 +76,8 @@ const LANGUAGES: ReadonlyMap<string, Language> = new Map([
   ),
 ]);
 
-/** The languages Replay adds probes to, as named to people. */
+/** The languages Replay adds debug logs to, as named to people. */
 export const LANGUAGE_NAMES = "Swift, Kotlin, Java, JavaScript or TypeScript";
 
-/** The file's language by its extension, or undefined when Replay can't add probes to it. */
+/** The file's language by its extension, or undefined when Replay can't add debug logs to it. */
 export const languageOf = (file: string) => LANGUAGES.get(path.extname(file).toLowerCase());
