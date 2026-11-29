@@ -1,5 +1,6 @@
 // TODO: switch to @codual/runner once it is published. Copied from Constellation's runner; changes: the busy message names Replay,
-// `hasCode` is exported, and a stale lock is reclaimed under a second lock, so a live run's lock is never moved.
+// `hasCode` is exported, a stale lock is reclaimed under a second lock, so a live run's lock is never moved, and `tryLock`
+// takes any lock file, for Replay's probe list too.
 import { randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -12,15 +13,20 @@ export const BUSY_MESSAGE = "Another Replay run is using the simulator. Let it f
 
 /** Claims Replay's simulator for this process, or fails while another live run holds it. Returns the release. */
 export async function lockSimulator(folder: string): Promise<() => Promise<void>> {
-  await mkdir(folder, { recursive: true });
-  const lock = path.join(folder, LOCK_FILE);
+  const release = await tryLock(path.join(folder, LOCK_FILE));
+  if (release === undefined) throw new Error(BUSY_MESSAGE);
+  return release;
+}
+
+/** Takes the lock file unless a live process holds it, reclaiming one a dead process left. Returns the release. */
+export async function tryLock(lock: string): Promise<(() => Promise<void>) | undefined> {
+  await mkdir(path.dirname(lock), { recursive: true });
   const release = () => rm(lock, { force: true });
   if (await claim(lock)) return release;
   const owner = await readOwner(lock);
-  if (PID.test(owner) && isRunning(Number(owner))) throw new Error(BUSY_MESSAGE);
+  if (PID.test(owner) && isRunning(Number(owner))) return undefined;
   await removeStaleLock(lock, owner);
-  if (await claim(lock)) return release;
-  throw new Error(BUSY_MESSAGE);
+  return (await claim(lock)) ? release : undefined;
 }
 
 /** Takes the lock if no one holds it. It appears with this process's id already in it, so no one reads it empty. */

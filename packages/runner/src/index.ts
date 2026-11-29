@@ -1,6 +1,6 @@
 export { build, cacheDir } from "./build.js";
 export { findApp } from "./find-app.js";
-export { hasCode, lockSimulator } from "./lock.js";
+export { hasCode, lockSimulator, tryLock } from "./lock.js";
 export {
   boot,
   bootedSimulator,

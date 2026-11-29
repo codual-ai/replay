@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { SIMULATOR_NAME } from "@codual/replay-runner";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -8,6 +10,7 @@ import { saveRun } from "../src/runs.js";
 import { parseTag } from "../src/tag.js";
 import { registerTools } from "../src/tools.js";
 import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
+import { project } from "./helpers/project.js";
 import {
   BUNDLE_ID,
   buildableApp,
@@ -153,5 +156,64 @@ describe("the agent's tools", () => {
     );
     expect([first, second]).toEqual(["2 older runs not shown.", "Run 3 · 1 line · TASK-123"]);
     expect(rest).toHaveLength(199);
+  });
+
+  it("tells the agent the loop: add probes, run, read, then remove them before finishing", async () => {
+    const { tools } = await (await connect(await tempFolder())).listTools();
+    const described = new Map(tools.map((tool) => [tool.name, tool.description ?? ""]));
+    expect([...described.keys()]).toEqual(
+      expect.arrayContaining(["add_probe", "list_probes", "remove_probes", "run_and_collect"]),
+    );
+    expect(described.get("add_probe")).toContain(
+      "Then call run_and_collect with the same tag, and remove_probes",
+    );
+    expect(described.get("run_and_collect")).toContain("remove them with remove_probes when done");
+    expect(described.get("remove_probes")).toContain("call it before finishing");
+    const addProbe = tools.find((tool) => tool.name === "add_probe");
+    expect(addProbe?.inputSchema.required).toEqual(["tag", "file", "line"]);
+    expect(Object.keys(addProbe?.inputSchema.properties ?? {})).toEqual([
+      "tag",
+      "file",
+      "line",
+      "expression",
+      "message",
+    ]);
+  });
+
+  it("add_probe, list_probes and remove_probes edit, list and restore the source", async () => {
+    const source = "func pay() {\n    charge()\n}\n";
+    const folder = await project({ "App.swift": source });
+    const client = await connect(folder);
+    const added = await callText(client, "add_probe", {
+      tag: "TASK-123",
+      file: "App.swift",
+      line: 2,
+      expression: "total",
+    });
+    const id = /^Added probe ([0-9a-f]{16}) /.exec(added.text)?.[1];
+    expect(added.text).toBe(
+      `Added probe ${id} to App.swift:2: let _ = print("[TASK-123] total: \\(total)") // replay-probe:${id}`,
+    );
+    expect((await callText(client, "list_probes", { tag: "TASK-123" })).text).toBe(
+      `${id} · TASK-123 · App.swift:2`,
+    );
+    expect((await callText(client, "list_probes", { tag: "OTHER" })).text).toBe("No probes.");
+    expect((await callText(client, "remove_probes", {})).text).toBe("Removed 1 probe.");
+    expect(await readFile(path.join(folder, "App.swift"), "utf8")).toBe(source);
+  });
+
+  it("add_probe refuses a message that would break the line, and says why a file is refused", async () => {
+    const client = await connect(await project({ "App.swift": "func pay() {\n}\n" }));
+    const multiLine = await callText(client, "add_probe", {
+      tag: "TASK-123",
+      file: "App.swift",
+      line: 1,
+      message: 'one\n") ; evil() //',
+    });
+    expect(multiLine.isError).toBe(true);
+    expect(await callText(client, "add_probe", { tag: "TASK-123", file: "../App.swift", line: 1 })).toEqual({
+      text: "There is no file ../App.swift in the project.",
+      isError: true,
+    });
   });
 });

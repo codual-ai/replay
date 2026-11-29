@@ -1,5 +1,5 @@
 import path from "node:path";
-import { registerTools } from "@codual/replay-logs";
+import { DEBUG_LOOP, registerTools } from "@codual/replay-logs";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 
@@ -12,7 +12,7 @@ const SERVER_INFO = { name: "replay", version: "0.0.0" };
 export async function mcp(args: readonly string[]): Promise<void> {
   const [folderText = ".", ...extra] = args;
   if (extra.length > 0) throw new Error(`Unknown arguments: ${extra.join(" ")}.`);
-  const server = new McpServer(SERVER_INFO);
+  const server = new McpServer(SERVER_INFO, { instructions: DEBUG_LOOP });
   registerTools(server, path.resolve(folderText));
   await server.connect(new StdioServerTransport());
   process.stdin.once("end", () => void server.close());

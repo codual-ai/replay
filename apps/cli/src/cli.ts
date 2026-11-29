@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { logs } from "./logs.js";
 import { mcp } from "./mcp.js";
+import { probes } from "./probes.js";
 import { reply } from "./reply.js";
 
 const packageSchema = z.object({ version: z.string() });
@@ -10,6 +11,7 @@ const packageSchema = z.object({ version: z.string() });
 const COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<void>> = new Map([
   ["logs", logs],
   ["mcp", mcp],
+  ["probes", probes],
 ]);
 
 const [command = "", ...rest] = process.argv.slice(2);
