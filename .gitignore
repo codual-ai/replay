@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+.replay/
+.DS_Store
+*.log
+packages/*/LICENSE
+packages/*/NOTICE
+apps/*/LICENSE
+apps/*/NOTICE

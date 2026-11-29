@@ -1,0 +1,28 @@
+export const HELP = `Your app's tagged log lines, captured on the simulator and handed to your coding agent.
+
+Usage:
+  replay logs <tag> [folder]
+      Build the iOS app in the folder, launch it on Codual's own simulator and show the lines holding [tag]
+      from print() and the unified log, until the app exits or Ctrl+C. Saves them in .replay/runs.
+  replay logs <tag> [folder] --attach [--device <udid>]
+      Read the unified log of the app already running on the booted simulator instead.
+  replay mcp [folder]
+      Serve the tools your coding agent reads runs with, over MCP on stdin and stdout.
+  replay [options]
+
+Options:
+  --help, -h       Show this help.
+  --version, -v    Show the version.`;
+
+const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
+const VERSION_FLAGS: ReadonlySet<string> = new Set(["--version", "-v"]);
+
+export type Reply = { ok: true; text: string } | { ok: false; error: string };
+
+/** What the command prints for its arguments; with none, it shows the help. */
+export function reply(args: readonly string[], version: string): Reply {
+  const [only, ...rest] = args;
+  if (only === undefined || (rest.length === 0 && HELP_FLAGS.has(only))) return { ok: true, text: HELP };
+  if (rest.length === 0 && VERSION_FLAGS.has(only)) return { ok: true, text: version };
+  return { ok: false, error: `Unknown arguments: ${args.join(" ")}. Run replay --help to see the options.` };
+}

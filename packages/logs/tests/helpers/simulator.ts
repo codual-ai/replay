@@ -1,0 +1,57 @@
+import { mkdir } from "node:fs/promises";
+import path from "node:path";
+import { SIMULATOR_NAME } from "@codual/replay-runner";
+import { vi } from "vitest";
+import { type FakeReply, tempFolder } from "./fake-tools.js";
+
+export const OWN_UDID = "OWN-UDID";
+export const BUNDLE_ID = "com.example.shop";
+export const LOG_BANNER = 'Filtering the log data using "composedMessage CONTAINS "[TASK-123]""';
+
+interface Device {
+  udid: string;
+  name: string;
+  state: "Booted" | "Shutdown";
+}
+
+/** `simctl list devices -j` answering with these devices. */
+export const listedDevices = (devices: readonly Device[]): FakeReply => ({
+  call: ["xcrun", "simctl", "list", "devices"],
+  stdout: JSON.stringify({
+    devices: { "iOS-18-6": devices.map((device) => ({ ...device, isAvailable: true })) },
+  }),
+});
+
+/** One unified log event as `log stream --style ndjson` writes it. */
+export const logEvent = (eventMessage: string, timestamp: string) =>
+  JSON.stringify({ eventMessage, timestamp, processID: 42, subsystem: "shop" });
+
+/** A unified log stream that writes its banner and these events, then keeps running as the real one does. */
+export const logStream = (events: readonly string[]): FakeReply => ({
+  call: ["xcrun", "simctl", "spawn"],
+  stdout: [LOG_BANNER, ...events].map((line) => `${line}\n`).join(""),
+  hangMs: 60_000,
+});
+
+/** An app folder with a project, and the fake replies that build it and give Replay its own simulator. */
+export async function buildableApp(): Promise<{ folder: string; replies: FakeReply[] }> {
+  const folder = await tempFolder();
+  await mkdir(path.join(folder, "Shop.xcodeproj"));
+  vi.stubEnv("REPLAY_CACHE_DIR", await tempFolder());
+  const settings = [
+    {
+      buildSettings: {
+        WRAPPER_EXTENSION: "app",
+        TARGET_BUILD_DIR: "/build",
+        FULL_PRODUCT_NAME: "Shop.app",
+        PRODUCT_BUNDLE_IDENTIFIER: BUNDLE_ID,
+      },
+    },
+  ];
+  const replies: FakeReply[] = [
+    listedDevices([{ udid: OWN_UDID, name: SIMULATOR_NAME, state: "Shutdown" }]),
+    { call: ["xcodebuild", "-list"], stdout: JSON.stringify({ project: { schemes: ["Shop"] } }) },
+    { call: ["xcodebuild", "-showBuildSettings"], stdout: JSON.stringify(settings) },
+  ];
+  return { folder, replies };
+}
