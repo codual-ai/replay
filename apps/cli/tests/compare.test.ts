@@ -45,6 +45,7 @@ describe("replay compare", () => {
     expect(output.stdout).toBe(
       [
         "**Run 1 → run 2 · TASK-123** · 1 line changed · 0 new · 0 gone · 1 unchanged",
+        "> No screenshots side by side: runs 1 and 2 have none (an older or attached run, or taking one failed).",
         "",
         "| Line | Before | After |",
         "| --- | --- | --- |",

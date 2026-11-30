@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { compareRuns, runRefSchema } from "./compare/compare-runs.js";
@@ -116,7 +117,7 @@ function registerCompareTool(server: McpServer, folder: string): void {
     "compare_runs",
     {
       description:
-        "Compares two saved runs, by default the tag's last two, pairing lines by their label (such as `subtotal:`) rather than position. Returns markdown for a pull request: what changed, what's new, what's gone. The older run is the one before.",
+        "Compares two saved runs, by default the tag's last two, pairing lines by their label (such as `subtotal:`) rather than position. Returns markdown for a pull request: what changed, what's new, what's gone. The older run is the one before. When both runs have screenshots, it also saves them side by side as one image and returns its path; local paths don't show in a pull request, so drag that file into the pull request.",
       inputSchema: z.strictObject({
         runA: runRefSchema.optional(),
         runB: runRefSchema.optional(),
@@ -124,7 +125,12 @@ function registerCompareTool(server: McpServer, folder: string): void {
       }),
     },
     (request) =>
-      answer(async () => `${LINES_NOTE}\n\n${comparisonMarkdown(await compareRuns(folder, request))}`),
+      answer(async () => {
+        const comparison = await compareRuns(folder, request);
+        const { image } = comparison;
+        const screenshots = image.kind === "saved" ? [`Screenshots: ${path.join(folder, image.file)}`] : [];
+        return [LINES_NOTE, ...screenshots, "", comparisonMarkdown(comparison)].join("\n");
+      }),
   );
 }
 

@@ -1,3 +1,6 @@
+import type { RunHeader } from "../runs.js";
+import { MOMENT_TEXT, type Moment } from "../screenshots/run-screenshots.js";
+import type { ComparisonImage } from "./compare-image.js";
 import type { RunComparison } from "./compare-runs.js";
 
 export interface CompareTextOptions {
@@ -40,6 +43,7 @@ export function comparisonText(
   return [
     heading(comparison),
     comparisonSummary(comparison),
+    imageText(comparison),
     ...section(
       "Changed:",
       lines.changed.map((line) => `${line.label} ${line.before.value} → ${line.after.value}`),
@@ -71,6 +75,7 @@ export function comparisonMarkdown(
   const warnings = itemsThatFit(quoted, MAX_WARNINGS_LENGTH);
   const top = [
     `**${escapeMarkdown(heading(comparison))}** · ${comparisonSummary(comparison)}`,
+    imageMarkdown(comparison),
     ...warnings,
     ...hiddenNote(quoted.length - warnings.length, "warnings").map((note) => `> ${note}`),
   ];
@@ -92,6 +97,37 @@ export function comparisonMarkdown(
 function heading({ before, after }: RunComparison): string {
   const tags = before.tag === after.tag ? before.tag : `${before.tag} → ${after.tag}`;
   return `Run ${before.id} → run ${after.id} · ${tags}`;
+}
+
+/** Where the before | after screenshot is, or why there is none. */
+function imageText({ before, after, image }: RunComparison): string {
+  if (image.kind !== "saved") return noImageText(before, after, image);
+  return `Screenshots, before | after, ${momentsText(before, after, image.moments)}: ${image.file}`;
+}
+
+/** The screenshot line for a pull request, saying how to get the image into it. */
+function imageMarkdown({ before, after, image }: RunComparison): string {
+  if (image.kind !== "saved") return `> ${escapeMarkdown(noImageText(before, after, image))}`;
+  return [
+    `Screenshots, before \\| after, ${momentsText(before, after, image.moments)}: ${codeSpan(image.file)}.`,
+    `A local path doesn't show as an image in a pull request, so drag ${codeSpan(image.file)} into the pull request.`,
+  ].join(" ");
+}
+
+function noImageText(
+  before: RunHeader,
+  after: RunHeader,
+  image: Exclude<ComparisonImage, { kind: "saved" }>,
+) {
+  if (image.kind === "failed") return `Couldn't save the screenshots side by side: ${image.reason}`;
+  const runs =
+    image.runs.length === 1 ? `run ${image.runs[0]} has none` : `runs ${before.id} and ${after.id} have none`;
+  return `No screenshots side by side: ${runs} (an older or attached run, or taking one failed).`;
+}
+
+function momentsText(before: RunHeader, after: RunHeader, [beforeMoment, afterMoment]: [Moment, Moment]) {
+  if (beforeMoment === afterMoment) return `at ${MOMENT_TEXT[beforeMoment]}`;
+  return `run ${before.id} at ${MOMENT_TEXT[beforeMoment]}, run ${after.id} at ${MOMENT_TEXT[afterMoment]}`;
 }
 
 const section = (title: string, items: readonly string[]) =>

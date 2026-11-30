@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { listRuns, type Run, type RunHeader, readRun } from "../runs.js";
 import { marker, type Tag } from "../tag.js";
+import { type ComparisonImage, compareImage } from "./compare-image.js";
 import { compareLines, type LineComparison } from "./pair-lines.js";
 
 /** A run by its number, or a tag's newest run (`last`) or the one before it (`previous`). */
@@ -14,11 +15,12 @@ export interface CompareRequest {
   tag?: Tag | undefined;
 }
 
-/** Two runs, the older one first, their lines paired, and what to know before trusting the comparison. */
+/** Two runs, the older one first, their lines paired, their screenshots side by side, and what to know before trusting the comparison. */
 export interface RunComparison {
   before: RunHeader;
   after: RunHeader;
   lines: LineComparison;
+  image: ComparisonImage;
   warnings: string[];
 }
 
@@ -39,13 +41,15 @@ export async function compareRuns(folder: string, request: CompareRequest = {}):
   if (first === second) throw new Error(`Both name run ${first}; pick two different runs.`);
   const [older, newer] = first < second ? [first, second] : [second, first];
   const [before, after] = await Promise.all([readRun(folder, older), readRun(folder, newer)]);
-  if (before.lines.length === 0 && after.lines.length === 0)
+  const image = await compareImage(folder, before.id, after.id);
+  if (before.lines.length === 0 && after.lines.length === 0 && image.kind !== "saved")
     throw new Error(`Runs ${before.id} and ${after.id} have no lines, so there's nothing to compare.`);
   const lines = compareLines(bodies(before), bodies(after));
   return {
     before,
     after,
     lines,
+    image,
     warnings: [...passedOver(unreadable), ...warnings(before, after), ...pairingWarnings(lines)],
   };
 }

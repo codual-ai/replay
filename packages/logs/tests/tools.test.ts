@@ -150,7 +150,7 @@ describe("the agent's tools", () => {
     await saveRun(folder, tag, rows("after"));
     const { text, isError } = await callText(await connect(folder), "compare_runs", {});
     expect(isError).toBe(false);
-    const [note, , heading, warning, , header, , first] = text.split("\n");
+    const [note, , heading, , warning, , header, , first] = text.split("\n");
     expect([note, heading, warning, header, first]).toEqual([
       NOTE,
       "**Run 1 → run 2 · TASK-123** · 2000 lines changed · 0 new · 0 gone · 0 unchanged",

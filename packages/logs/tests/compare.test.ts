@@ -10,6 +10,8 @@ import { tempFolder } from "./helpers/fake-tools.js";
 
 const tag = parseTag("TASK-123");
 const other = parseTag("TASK-9");
+const NO_SCREENSHOTS =
+  "No screenshots side by side: runs 1 and 2 have none (an older or attached run, or taking one failed).";
 const START = Date.parse("2026-11-29T12:00:00.000Z");
 const logLines = (texts: readonly string[]): LogLine[] =>
   texts.map((text, index) => ({ time: START + index, source: "print", text }));
@@ -181,6 +183,7 @@ describe("comparison text", () => {
     expect(comparisonText(comparison).split("\n")).toEqual([
       "Run 1 → run 2 · TASK-123",
       summary,
+      NO_SCREENSHOTS,
       "",
       "Changed:",
       "  subtotal: 0.0 → 42.0",
@@ -196,6 +199,7 @@ describe("comparison text", () => {
     expect(comparisonText(comparison, { showAll: true })).toContain("Unchanged:\n  items: 2");
     expect(comparisonMarkdown(comparison).split("\n")).toEqual([
       `**Run 1 → run 2 · TASK-123** · ${summary}`,
+      `> ${NO_SCREENSHOTS}`,
       "",
       "| Line | Before | After |",
       "| --- | --- | --- |",
@@ -208,7 +212,7 @@ describe("comparison text", () => {
 
   it("puts values in code spans, so pipes, backticks and @mentions can't break or ping anything", async () => {
     const folder = await savedRuns(["[TASK-123] who: @someone"], ["[TASK-123] who: a | `b` ``c``"]);
-    const [, , , , changed] = comparisonMarkdown(await compareRuns(folder)).split("\n");
+    const [, , , , , changed] = comparisonMarkdown(await compareRuns(folder)).split("\n");
     expect(changed).toBe("| `who:` | `@someone` | ``` a \\| `b` ``c`` ``` |");
   });
 

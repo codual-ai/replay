@@ -25,6 +25,8 @@ so nobody copies logs by hand.
   Lines pair by their label, the part up to the first `:` or `=` (or, without one, the line with its numbers and ids left
   out), not by position, so `[CART-7] subtotal: 0.0` before and `[CART-7] subtotal: 42.0` after show as one
   change; a repeated label pairs equal values first, then the rest in order. `--markdown` prints a summary and a table to paste into a pull request.
+  It also saves the two runs' screenshots side by side, labelled `Run 9 · before` and `Run 10 · after`, as
+  `.replay/compare/9-10.png`. A local path doesn't show as an image in a pull request, so drag that file into the pull request.
 - `replay mcp [folder]`: serve the agent's tools over stdio: `run_and_collect(tag, seconds?, steps?)`,
   `tail(tag, seconds)`, `get_run(runId)`, `list_runs(tag?)`, `compare_runs(runA?, runB?, tag?)`, the recording tools
   and the debug log tools below.
@@ -72,6 +74,11 @@ Replay won't tap or swipe an element that looks risky (delete, remove, pay, purc
 in its label, its id, the text inside it or the control holding it) unless the step was recorded with
 `tap --confirm <name>` (`confirm: true` over MCP). The check runs on the element found while replaying, not on the
 saved name.
+
+Every launched run saves two screenshots of Replay's simulator, scaled down to 400 pixels wide: the screen once the tag
+first logs, taken after the screen settles, and the last screen, in `.replay/runs/<n>/first-log.png` and `end.png`.
+`compare` shows each run at its first tagged log, or at its end when the tag never logged. Screenshots stay on your
+machine, and attached runs have none.
 
 The loop: record once → fix → `replay run TASK-123 --steps deck-bug` → `replay compare previous last --markdown` →
 paste the proof.

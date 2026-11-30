@@ -23,6 +23,8 @@ export interface FakeReply {
   helperScreens?: readonly unknown[];
   /** Writes this to the file the call's last argument names, as `simctl io screenshot` does. */
   writesLastArgument?: string;
+  /** Like `writesLastArgument`, for bytes given as base64, such as a PNG. */
+  writesLastArgumentBase64?: string;
 }
 
 const ORIGINAL_PATH = process.env.PATH;
@@ -48,6 +50,8 @@ process.stderr.write(reply.stderr || "");
 process.exitCode = reply.exitCode || 0;
 if (reply.hangMs) setTimeout(() => {}, reply.hangMs);
 if (reply.writesLastArgument !== undefined) fs.writeFileSync(call[call.length - 1], reply.writesLastArgument);
+if (reply.writesLastArgumentBase64 !== undefined)
+  fs.writeFileSync(call[call.length - 1], Buffer.from(reply.writesLastArgumentBase64, "base64"));
 if (reply.makesTestPlan) {
   const products = path.join(call[call.indexOf("-derivedDataPath") + 1], "Build", "Products");
   fs.mkdirSync(products, { recursive: true });
