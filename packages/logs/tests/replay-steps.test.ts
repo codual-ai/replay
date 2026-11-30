@@ -133,6 +133,17 @@ describe("replaying steps", () => {
     expect(outcome).toEqual({ kind: "finished", stepCount: 1 });
   });
 
+  it("says the app exited when it exits during a step's wait, with no screenshot", async () => {
+    const { screen } = fakeScreen([[app([])]]);
+    const stop = new AbortController();
+    setTimeout(() => stop.abort(new Error("The app exited.")), QUICK.limitMs / 5);
+    const outcome = await replaySteps(screen, [tapStart, tapStart, tapStart], {
+      ...options,
+      signal: stop.signal,
+    });
+    expect(outcomeText(outcome)).toBe("Step 1: The app exited.\nNo screenshot: the replay had stopped.");
+  });
+
   it("guards a swipe on a risky element too, and swipes the whole screen when it names none", async () => {
     const row = button(["Remove"], "row", [0, 100, 200, 50]);
     const { screen, actions } = fakeScreen([[app([row])]]);

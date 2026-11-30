@@ -43,15 +43,24 @@ export async function replaySteps(
     const number = index + 1;
     options.onStatus?.(`Step ${number}: ${stepText(step)}`);
     const reason = await doStep(screen, step, options).catch((error: unknown) =>
-      error instanceof Error ? error.message : String(error),
+      // A stop aborts the step's wait; the stop's own reason, such as the app exiting, says why.
+      errorText(options.signal?.aborted ? options.signal.reason : error),
     );
     if (reason !== undefined)
-      return { kind: "failed", step: number, reason, screenshot: await options.screenshot(number) };
+      return { kind: "failed", step: number, reason, screenshot: await failureScreenshot(number, options) };
   }
   // Every step is done: the app exiting now, as a crash after the last tap would, still ends a finished replay.
   await waitForStillScreen(screen, LAST_SCREEN_TIMING, options.signal).catch(() => undefined);
   return { kind: "finished", stepCount: steps.length };
 }
+
+/** Once the replay is stopped there is no screenshot: the app may be gone, and taking one would be stopped too. */
+async function failureScreenshot(step: number, { screenshot, signal }: ReplayOptions): Promise<Screenshot> {
+  if (signal?.aborted) return { kind: "none", reason: "the replay had stopped." };
+  return screenshot(step);
+}
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The replay's result in a line or two, for the run's notes and the person waiting. */
 export function outcomeText(outcome: StepsOutcome): string {

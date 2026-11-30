@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { mkdir, readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { parseStepName, readSteps, saveSteps, unsavableReason } from "../src/steps/step-file.js";
 import { tempFolder } from "./helpers/fake-tools.js";
@@ -54,6 +56,14 @@ describe("a steps file", () => {
     await expect(readSteps(folder, name)).rejects.toThrow(
       ".replay/steps/deck.json is over 1 MB, so it isn't steps.",
     );
+  });
+
+  it("refuses a steps file that isn't a regular file, such as a pipe, rather than wait on it", async () => {
+    const folder = await tempFolder();
+    const steps = path.join(folder, ".replay", "steps");
+    await mkdir(steps, { recursive: true });
+    await promisify(execFile)("mkfifo", [path.join(steps, "deck.json")]);
+    await expect(readSteps(folder, name)).rejects.toThrow("The steps file deck.json isn't a regular file.");
   });
 
   it("says plainly when there are no such steps", async () => {

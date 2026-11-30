@@ -85,6 +85,8 @@ export async function readSteps(folder: string, name: StepName): Promise<Step[]>
       ? new Error(`There are no steps called ${name}; record them first.`)
       : error;
   });
+  // A pipe or a device would never finish reading.
+  if (!found.isFile()) throw new Error(`The steps file ${name}.json isn't a regular file.`);
   // A file of 200 steps is a few dozen KB; one far bigger isn't read into memory at all.
   if (found.size > MAX_FILE_BYTES)
     throw new Error(`${file} is over ${MAX_FILE_BYTES / 1_000_000} MB, so it isn't steps.`);

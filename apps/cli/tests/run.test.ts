@@ -1,6 +1,8 @@
+import path from "node:path";
+import { parseStepName, parseTag } from "@codual/replay-logs";
 import { describe, expect, it } from "vitest";
 import { parseRecordLine } from "../src/record-line.js";
-import { run } from "../src/run.js";
+import { replayCommand, run } from "../src/run.js";
 
 describe("replay run", () => {
   it("takes a tag and exactly one of --record and --steps", async () => {
@@ -10,6 +12,15 @@ describe("replay run", () => {
     await expect(run(["TASK-1"])).rejects.toThrow(usage);
     await expect(run(["TASK-1", "--record", "a", "--steps", "b"])).rejects.toThrow(usage);
     await expect(run(["TASK-1", "--steps", "../deck"])).rejects.toThrow("A steps name is 1 to 64 letters");
+  });
+
+  it("suggests a replay command that quotes a folder the shell would split", () => {
+    const command = (folder: string) =>
+      replayCommand(parseTag("TASK-1"), path.resolve(folder), parseStepName("deck"));
+    expect(command(".")).toBe("replay run TASK-1 --steps deck");
+    expect(command("../MyApp")).toBe("replay run TASK-1 ../MyApp --steps deck");
+    expect(command("../My App")).toBe("replay run TASK-1 '../My App' --steps deck");
+    expect(command("../Bob's App")).toBe(`replay run TASK-1 '../Bob'\\''s App' --steps deck`);
   });
 });
 
