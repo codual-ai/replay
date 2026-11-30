@@ -1,0 +1,138 @@
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { describe, expect, it } from "vitest";
+import { type FakeReply, fakeTools } from "./helpers/fake-tools.js";
+import { callText, connect } from "./helpers/mcp.js";
+import { app, button, helperElement } from "./helpers/screens.js";
+import { buildableApp, logStream, OWN_UDID } from "./helpers/simulator.js";
+
+const tablesScreen = app([button(["Create a table"], "action-create-a-table", [22, 231, 349, 71])]);
+const sheetScreen = app([button(["Start playing"], "sheet-primary", [22, 664, 349, 54])]);
+
+const lockHeld = () =>
+  readFile(path.join(homedir(), "Library", "Caches", "codual-runner", "locks", "replay.lock"), "utf8").then(
+    () => true,
+    () => false,
+  );
+
+/** The app, its log, and a UI-test helper showing these screens in turn, one per tap. */
+async function appWithHelper(screens: readonly ReturnType<typeof app>[], launch: Partial<FakeReply> = {}) {
+  const { folder, replies } = await buildableApp();
+  const calls = await fakeTools([
+    ...replies,
+    logStream([]),
+    { call: ["xcrun", "simctl", "launch"], stdout: "[TASK-123] opened\r\n", hangMs: 60_000, ...launch },
+    { call: ["xcodebuild", "build-for-testing"], makesTestPlan: true },
+    { call: ["xcodebuild", "test-without-building"], helperScreens: screens.map(helperElement) },
+  ]);
+  const helperCalls = async () => (await calls()).filter((call) => call[0] === "helper");
+  return { folder, calls, helperCalls };
+}
+
+async function until(condition: () => Promise<boolean>, limitMs = 10_000): Promise<void> {
+  const giveUpAt = Date.now() + limitMs;
+  while (!(await condition())) {
+    if (Date.now() > giveUpAt) throw new Error("Timed out waiting.");
+    await delay(50);
+  }
+}
+
+// Each test launches the fake app.
+describe("recording steps over MCP", { timeout: 30_000 }, () => {
+  it("records the agent's taps by what they tapped, and frees the simulator after", async () => {
+    const { folder, helperCalls } = await appWithHelper([tablesScreen, sheetScreen]);
+    const client = await connect(folder);
+    const started = await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
+    expect(started.text).toContain(`button "Create a table" #action-create-a-table`);
+    expect(await callText(client, "tap", { name: "Create a table" })).toEqual({
+      text: `Step 1: tapped "Create a table".`,
+      isError: false,
+    });
+    expect(await callText(client, "tap", { name: "Start playing" })).toMatchObject({ isError: false });
+    const stopped = await callText(client, "stop_recording", {});
+    expect(stopped.text).toContain("Saved 2 steps in .replay/steps/deck.json");
+    expect(stopped.text).toContain("Run 1 · 1 line · TASK-123");
+    const saved = JSON.parse(await readFile(path.join(folder, ".replay", "steps", "deck.json"), "utf8"));
+    expect(saved.steps[1]).toEqual({
+      action: "tap",
+      target: { role: "button", label: "Start playing", id: "sheet-primary" },
+    });
+
+    const taps = (await helperCalls()).filter((call) => call[1] === "tap");
+    expect(taps).toEqual([
+      ["helper", "tap", "196.5", "266.5"],
+      ["helper", "tap", "196.5", "691"],
+    ]);
+    expect(await lockHeld()).toBe(false);
+  });
+
+  it("holds one recording at a time, and the simulator for it", async () => {
+    const { folder } = await appWithHelper([tablesScreen]);
+    const client = await connect(folder);
+    await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
+    expect(await callText(client, "start_recording", { tag: "TASK-123", name: "other" })).toEqual({
+      text: "A recording is going already; call stop_recording first.",
+      isError: true,
+    });
+    expect(await callText(client, "run_and_collect", { tag: "TASK-123", seconds: 1 })).toEqual({
+      text: "Another Replay run is using the simulator. Let it finish, then try again.",
+      isError: true,
+    });
+    const stopped = await callText(client, "stop_recording", {});
+    expect(stopped).toMatchObject({
+      isError: true,
+      text: expect.stringContaining("No steps were recorded."),
+    });
+    expect(await lockHeld()).toBe(false);
+    expect(await callText(client, "tap", { name: "x" })).toMatchObject({
+      text: "No recording is going; call start_recording first.",
+    });
+  });
+
+  it("saves the steps so far when the app exits, and says why the recording ended", async () => {
+    const { folder, calls } = await appWithHelper([tablesScreen, sheetScreen], { hangMs: 3_000 });
+    const client = await connect(folder);
+    await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
+    await callText(client, "tap", { name: "Create a table" });
+    await until(async () => !(await lockHeld()));
+    expect(await callText(client, "tap", { name: "Start playing" })).toMatchObject({ isError: true });
+    const stopped = await callText(client, "stop_recording", {});
+    expect(stopped.text).toContain("The recording ended early: The app exited.");
+    expect(stopped.text).toContain("Saved 1 step in .replay/steps/deck.json");
+    expect((await calls()).some((call) => call[0] === "helper" && call[1] === "stop")).toBe(true);
+    expect((await calls()).some((call) => call[2] === "terminate" && call[3] === OWN_UDID)).toBe(true);
+  });
+
+  it("cancels the recording when the agent hangs up, saving nothing and freeing the simulator", async () => {
+    const { folder, calls } = await appWithHelper([tablesScreen, sheetScreen]);
+    const client = await connect(folder);
+    await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
+    await callText(client, "tap", { name: "Create a table" });
+    await client.close();
+    await until(async () => !(await lockHeld()));
+    expect((await calls()).some((call) => call[0] === "helper" && call[1] === "stop")).toBe(true);
+    await expect(readFile(path.join(folder, ".replay", "steps", "deck.json"))).rejects.toThrow("ENOENT");
+  });
+
+  it("frees the simulator and quits the app when the helper can't start", async () => {
+    const { folder, replies } = await buildableApp();
+    const calls = await fakeTools([
+      ...replies,
+      logStream([]),
+      { call: ["xcrun", "simctl", "launch"], stdout: "Cards: 42\r\n", hangMs: 60_000 },
+    ]);
+    const { text, isError } = await callText(await connect(folder), "start_recording", {
+      tag: "TASK-123",
+      name: "deck",
+    });
+    // The runner's own message, about the helper's missing build.
+    expect({ isError, isAboutHelper: text.includes("helper") }).toEqual({
+      isError: true,
+      isAboutHelper: true,
+    });
+    expect((await calls()).some((call) => call[2] === "terminate")).toBe(true);
+    expect(await lockHeld()).toBe(false);
+  });
+});

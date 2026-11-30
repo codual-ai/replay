@@ -50,3 +50,12 @@ export async function replayFolderInside(folder: string): Promise<string> {
   if ((await realpath(replayFolder)) !== expected) throw new Error(".replay is a link out of the project.");
   return expected;
 }
+
+/** A folder of the project's own `.replay`, made if missing; fails when it, or `.replay`, is a link out of it. */
+export async function replaySubfolderInside(folder: string, name: string): Promise<string> {
+  const subfolder = path.join(await replayFolderInside(folder), name);
+  await mkdir(subfolder, { recursive: true });
+  if ((await realpath(subfolder)) !== subfolder)
+    throw new Error(`.replay/${name} is a link out of the project.`);
+  return subfolder;
+}

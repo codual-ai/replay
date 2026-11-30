@@ -18,17 +18,49 @@ so nobody copies logs by hand.
 - `replay logs TASK-123 --attach [--device <udid>]`: read the unified log of the app already running on the booted
   simulator. `print()` output from an app run in Xcode goes to Xcode's console, so log with `Logger` or `os_log`, or
   run without `--attach`.
+- `replay run TASK-123 [folder] --record <name>`: record the taps that reach a bug, by what was tapped. See
+  [Steps to a bug](#steps-to-a-bug).
 - `replay compare <runA> <runB> [--tag <tag>] [--markdown] [--all]`: what changed between two runs, such as a run
   before a fix and one after. A run is its number, or `last` or `previous` for the tag (by default the newest run's).
   Lines pair by their label, the part up to the first `:` or `=` (or, without one, the line with its numbers and ids left
   out), not by position, so `[CART-7] subtotal: 0.0` before and `[CART-7] subtotal: 42.0` after show as one
   change; a repeated label pairs equal values first, then the rest in order. `--markdown` prints a summary and a table to paste into a pull request.
-- `replay mcp [folder]`: serve the agent's tools over stdio: `run_and_collect(tag, seconds?)`, `tail(tag, seconds)`,
-  `get_run(runId)`, `list_runs(tag?)`, `compare_runs(runA?, runB?, tag?)`, and the debug log tools below.
+- `replay mcp [folder]`: serve the agent's tools over stdio: `run_and_collect(tag, seconds?)`,
+  `tail(tag, seconds)`, `get_run(runId)`, `list_runs(tag?)`, `compare_runs(runA?, runB?, tag?)`, the recording tools
+  and the debug log tools below.
 - `replay logs add <tag> <file>:<line> [message] [--expression <code>]`, `replay logs list [tag]` and
   `replay logs remove [tag]`: add, list and remove debug logs in the project in the current folder.
 - `replay logs check`: fail while any debug log is still in the code. `add`, `list`, `remove` and `check` are commands here, so they
   can't be tags.
+
+## Steps to a bug
+
+Some bugs only show after a few taps. Record them once, as a file that says what was tapped, so the way to the bug
+is written down rather than remembered.
+
+`replay run TASK-123 --record deck-bug` builds and launches the app, shows its screen and takes commands, one per line,
+until `done` (or Ctrl+D; Ctrl+C ends without saving):
+
+```text
+tap Create a table
+tap Start playing
+tap Deck
+done
+```
+
+`tap <name>` taps the one element whose label or id is the name; `type <text>` types into the focused field;
+`swipe <up|down|left|right> [name]` swipes on an element or the whole screen; `screen` shows what's on screen. The
+commands go through Replay rather than your fingers on the simulator, so each one is saved by what it acted on,
+not where. Your coding agent does the same over MCP: `start_recording(tag, name)`, then `tap(name, confirm?)`,
+`type_text(text)`, `swipe(direction, name?, confirm?)` and `describe_screen()`, then `stop_recording()`.
+
+The steps are saved as `.replay/steps/deck-bug.json`, a short file to commit with the bug: each tap names the
+element's role, label and id, and the title of the screen it was on, never a position. Typed text is saved as
+written, so don't type passwords while recording.
+
+Replay won't tap or swipe an element that looks risky (delete, remove, pay, purchase, send, sign out and the like,
+in its label, its id, the text inside it or the control holding it) unless you send it with `tap --confirm <name>`
+(`confirm: true` over MCP), and the step is saved as confirmed.
 
 ## Debug logs
 

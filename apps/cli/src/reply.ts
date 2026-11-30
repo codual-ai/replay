@@ -6,6 +6,9 @@ Usage:
       from print() and the unified log, until the app exits or Ctrl+C. Saves them in .replay/runs.
   replay logs <tag> [folder] --attach [--device <udid>]
       Read the unified log of the app already running on the booted simulator instead.
+  replay run <tag> [folder] --record <name>
+      Build and launch the app like replay logs, then record the taps, typing and swipes you type in, by
+      what they act on, as .replay/steps/<name>.json. Type done to save them.
   replay logs add <tag> <file>:<line> [message] [--expression <code>]
       Add a log line holding [tag] above the line, marked so Replay can remove exactly it.
   replay logs list [tag]

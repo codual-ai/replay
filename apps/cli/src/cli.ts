@@ -5,11 +5,13 @@ import { compare } from "./compare.js";
 import { logs } from "./logs.js";
 import { mcp } from "./mcp.js";
 import { reply } from "./reply.js";
+import { run } from "./run.js";
 
 const packageSchema = z.object({ version: z.string() });
 
 const COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<void>> = new Map([
   ["logs", logs],
+  ["run", run],
   ["compare", compare],
   ["mcp", mcp],
 ]);

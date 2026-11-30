@@ -11,8 +11,7 @@ import {
   runTitle,
 } from "@codual/replay-logs";
 import { debugLogs, isDebugLogCommand } from "./debug-logs.js";
-
-const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+import { listenForStops } from "./stop-signals.js";
 
 /**
  * `replay logs <tag> [folder]`: shows and saves the app's lines holding the tag, launched or attached to. `replay logs
@@ -31,17 +30,11 @@ export async function logs(args: readonly string[]): Promise<void> {
   if (values.device !== undefined && !values.attach) throw new Error("--device only goes with --attach.");
   const tag = parseTag(tagText);
   const folder = path.resolve(folderText);
-  const stop = new AbortController();
-  const hurry = new AbortController();
   // The first Ctrl+C stops capturing and saves the run; a second one cuts the waits while stopping short.
-  const interrupt = () => {
-    if (stop.signal.aborted) hurry.abort();
-    else stop.abort(new Error("Stopped."));
-  };
-  for (const signal of STOP_SIGNALS) process.on(signal, interrupt);
+  const stops = listenForStops();
   const options = {
-    signal: stop.signal,
-    hurry: hurry.signal,
+    signal: stops.stop,
+    hurry: stops.hurry,
     onLine: (line: LogLine) => process.stdout.write(`${displayLine(line)}\n`),
     onStatus: (text: string) => process.stderr.write(`${text}\n`),
   };
@@ -53,6 +46,6 @@ export async function logs(args: readonly string[]): Promise<void> {
     const saved = path.relative(process.cwd(), runPath(folder, run.id));
     process.stderr.write(`\n${[`${runTitle(run)} · saved in ${saved}`, ...run.notes].join("\n")}\n`);
   } finally {
-    for (const signal of STOP_SIGNALS) process.off(signal, interrupt);
+    stops.dispose();
   }
 }

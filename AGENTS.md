@@ -8,7 +8,8 @@ holding `[TASK-123]`, saves them as a numbered run, and hands them to the agent 
 
 - `packages/logs`: builds the app and runs it on Replay's own simulator with `@codual/runner`, captures tagged
   lines from the app's output and the unified log, saves runs, adds and removes debug logs (`src/debug-logs`), and
-  the agent's tools over MCP.
+  the agent's tools over MCP. `src/steps` records the taps that reach a bug, by what was tapped
+  (`step-file.ts` is the saved format, `target.ts` finds a step's element, `risky.ts` guards risky taps).
 - `apps/cli`: the `replay` command.
 
 ## Rules
@@ -20,6 +21,7 @@ holding `[TASK-123]`, saves them as a numbered run, and hands them to the agent 
 - Parse anything from outside (files, JSON, tools, agents) with a zod schema; no `any`, no casts on outside data.
 - Tools run with `execFile` or `spawn`, never through a shell; a tag only reaches a predicate after `parseTag`.
 - Replay only launches apps on its own simulator, and every process it starts stops on every exit path.
+- A recorded step acts only on the one element its name finds, and never on a risky one without a confirmation.
 - Every guarantee has a test that fails without it.
 - US spelling.
 

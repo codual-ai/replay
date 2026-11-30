@@ -14,6 +14,13 @@ export interface FakeReply {
   /** Written to stdout `laterMs` after `stdout`, as a tool that logs more later would. */
   laterStdout?: string;
   laterMs?: number;
+  /** Writes a test plan under the call's -derivedDataPath, as building the UI-test helper does. */
+  makesTestPlan?: boolean;
+  /**
+   * Serves the UI-test helper's requests with these screens, as the helper's test run does: each tap moves on to
+   * the next screen, and every request is logged as a call `["helper", command, …]`.
+   */
+  helperScreens?: readonly unknown[];
 }
 
 const ORIGINAL_PATH = process.env.PATH;
@@ -38,6 +45,33 @@ if (reply.laterStdout) setTimeout(() => process.stdout.write(reply.laterStdout),
 process.stderr.write(reply.stderr || "");
 process.exitCode = reply.exitCode || 0;
 if (reply.hangMs) setTimeout(() => {}, reply.hangMs);
+if (reply.makesTestPlan) {
+  const products = path.join(call[call.indexOf("-derivedDataPath") + 1], "Build", "Products");
+  fs.mkdirSync(products, { recursive: true });
+  fs.writeFileSync(path.join(products, "Fake.xctestrun"), "");
+}
+if (reply.helperScreens) serveHelper(process.env.TEST_RUNNER_CODUAL_RUNNER_HELPER_DIR, reply.helperScreens);
+function serveHelper(folder, screens) {
+  let lastId = -1;
+  let shown = 0;
+  const timer = setInterval(() => {
+    let request;
+    try {
+      request = JSON.parse(fs.readFileSync(path.join(folder, "request.json"), "utf8"));
+    } catch {
+      return;
+    }
+    if (request.id === lastId) return;
+    lastId = request.id;
+    const { id, command, ...rest } = request;
+    fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(["helper", command, ...Object.values(rest).map(String)]) + "\\n");
+    if (command === "stop") return clearInterval(timer);
+    const response = command === "describe" ? { id, screen: screens[shown] } : { id };
+    if (command === "tap") shown = Math.min(shown + 1, screens.length - 1);
+    fs.writeFileSync(path.join(folder, "response.tmp"), JSON.stringify(response));
+    fs.renameSync(path.join(folder, "response.tmp"), path.join(folder, "response.json"));
+  }, 10);
+}
 `;
 
 /** A new empty folder, removed after the test. */

@@ -1,0 +1,49 @@
+import { describe, expect, it } from "vitest";
+import { parseRecordLine } from "../src/record-line.js";
+import { run } from "../src/run.js";
+
+describe("replay run", () => {
+  it("takes a tag and a --record name that is safe as a file name", async () => {
+    await expect(run([])).rejects.toThrow("Name the tag to capture.");
+    await expect(run(["TASK-1"])).rejects.toThrow("Record steps with replay run <tag> --record <name>.");
+    await expect(run(["TASK-1", "--record", "../deck"])).rejects.toThrow("A steps name is 1 to 64 letters");
+  });
+});
+
+describe("a line typed while recording", () => {
+  it("reads taps, quoted or not, with --confirm before the name", () => {
+    expect(parseRecordLine("tap Create a table")).toEqual({
+      ok: true,
+      command: { kind: "tap", name: "Create a table", confirm: false },
+    });
+    expect(parseRecordLine(`tap "Start playing"`)).toMatchObject({ command: { name: "Start playing" } });
+    expect(parseRecordLine("tap --confirm Delete table")).toEqual({
+      ok: true,
+      command: { kind: "tap", name: "Delete table", confirm: true },
+    });
+  });
+
+  it("reads typing, swipes, screen and done", () => {
+    expect(parseRecordLine("type  hello world")).toMatchObject({
+      command: { kind: "type", text: "hello world" },
+    });
+    expect(parseRecordLine("swipe left Cards")).toEqual({
+      ok: true,
+      command: { kind: "swipe", direction: "left", name: "Cards", confirm: false },
+    });
+    expect(parseRecordLine("swipe up")).toMatchObject({
+      command: { kind: "swipe", direction: "up", name: undefined },
+    });
+    expect(parseRecordLine(" done ")).toEqual({ ok: true, command: { kind: "done" } });
+    expect(parseRecordLine("screen")).toEqual({ ok: true, command: { kind: "screen" } });
+  });
+
+  it("explains what it can't read", () => {
+    expect(parseRecordLine("tap")).toEqual({ ok: false, error: "Name what to tap: tap <name>." });
+    expect(parseRecordLine("swipe sideways")).toMatchObject({ ok: false });
+    expect(parseRecordLine("press Deck")).toMatchObject({
+      ok: false,
+      error: expect.stringContaining(`Unknown command "press"`),
+    });
+  });
+});

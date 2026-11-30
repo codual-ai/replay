@@ -9,6 +9,9 @@ export {
 } from "./debug-logs/debug-logs.js";
 export { displayLine, type LogLine } from "./lines.js";
 export { recordAttached, recordLaunch } from "./record.js";
-export { runPath, runTitle } from "./runs.js";
-export { parseTag } from "./tag.js";
+export { type Run, runPath, runTitle } from "./runs.js";
+export type { RecordCommand, Reply } from "./steps/record-command.js";
+export { type RecordedRun, startRecording } from "./steps/recording-session.js";
+export { DIRECTIONS, type Direction, parseStepName, type StepName, stepCount } from "./steps/step-file.js";
+export { parseTag, type Tag } from "./tag.js";
 export { ATTACH_NOTE, DEBUG_LOOP, registerTools } from "./tools.js";

@@ -1,6 +1,7 @@
 import { setTimeout as delay } from "node:timers/promises";
 import { findApp, type Simulator, startTool, type ToolExit, type ToolProcess } from "@codual/runner";
 import { appOutputLine } from "./app-output.js";
+import type { Drive } from "./app-screen.js";
 import { bootedSimulator } from "./booted-simulator.js";
 import type { LogLine } from "./lines.js";
 import { replayRunner } from "./replay-runner.js";
@@ -32,6 +33,46 @@ const LOG_DRAIN_MS = 1_000;
  * printed output and the unified log, until the app exits, `seconds` pass or `signal` aborts.
  */
 export async function recordLaunch(folder: string, tag: Tag, options: RecordOptions = {}): Promise<Run> {
+  const untilEnd = ({ signal }: CaptureContext) => whenAborted(endOfCapture(signal, options.seconds));
+  const { run } = await launchAndCapture(folder, tag, untilEnd, options);
+  return run;
+}
+
+/** A run whose capture lasted as long as a drive of the app, and what the drive returned. */
+export interface DrivenRun<T> {
+  run: Run;
+  result: T;
+}
+
+/**
+ * Like `recordLaunch`, but captures while `drive` reads and drives the app's screen through the UI-test helper,
+ * until the drive is done; the app exiting or `signal` aborting aborts the drive's signal, and its result is kept.
+ */
+export function driveLaunch<T>(
+  folder: string,
+  tag: Tag,
+  drive: Drive<T>,
+  options: Omit<RecordOptions, "seconds"> = {},
+): Promise<DrivenRun<T>> {
+  return launchAndCapture(folder, tag, (context) => driveWithHelper(context, drive), options);
+}
+
+/** While the app runs: what to do, until done or the context's signal aborts. */
+type Capturing<T> = (context: CaptureContext) => Promise<T>;
+
+interface CaptureContext {
+  simulator: Simulator;
+  bundleId: string;
+  /** Aborts when the user stops, the app exits or the unified log stops. */
+  signal: AbortSignal;
+}
+
+async function launchAndCapture<T>(
+  folder: string,
+  tag: Tag,
+  capturing: Capturing<T>,
+  options: RecordOptions,
+): Promise<DrivenRun<T>> {
   const { signal, onStatus } = options;
   const runner = replayRunner();
   const simulator = await runner.openSimulator(signal);
@@ -45,15 +86,36 @@ export async function recordLaunch(folder: string, tag: Tag, options: RecordOpti
     await simulator.install(built, signal);
     const lines = collector(options);
     const log = await startUnifiedLog(simulator.udid, tag, lines.add, signal);
+    let result: T;
     try {
-      await captureLaunch({ simulator, bundleId: built.bundleId, tag, log, lines }, options);
+      result = await captureLaunch(
+        { simulator, bundleId: built.bundleId, tag, log, lines },
+        capturing,
+        options,
+      );
     } finally {
       await log.stop(options.hurry);
     }
-    return await lines.save(folder, tag);
+    return { run: await lines.save(folder, tag), result };
   } finally {
     await simulator.release();
   }
+}
+
+/** Starts the UI-test helper against the launched app for the drive, and stops it however the drive ends. */
+async function driveWithHelper<T>({ simulator, bundleId, signal }: CaptureContext, drive: Drive<T>) {
+  const helper = await simulator.startHelper(bundleId, signal);
+  const app = { screen: helper };
+  let result: T;
+  try {
+    result = await drive(app, signal);
+  } catch (error) {
+    // The drive's failure says more than a stop that failed after it.
+    await helper.stop().catch(() => undefined);
+    throw error;
+  }
+  await helper.stop();
+  return result;
 }
 
 interface Capture {
@@ -64,11 +126,15 @@ interface Capture {
   lines: Collector;
 }
 
-/** Launches the app with its output captured, until it exits, the log stops or the capture ends; then quits it. */
-async function captureLaunch(
+/**
+ * Launches the app with its output captured while `capturing` runs; the app exiting or the log stopping aborts it.
+ * Then quits the app.
+ */
+async function captureLaunch<T>(
   { simulator, bundleId, tag, log, lines }: Capture,
-  { signal, seconds, hurry, onStatus }: RecordOptions,
-): Promise<void> {
+  capturing: Capturing<T>,
+  { signal, hurry, onStatus }: RecordOptions,
+): Promise<T> {
   // simctl's first line names the app's process, so any output means the app did launch.
   let hasLaunched = false;
   const launch = simulator.launch(bundleId, (raw) => {
@@ -76,24 +142,35 @@ async function captureLaunch(
     lines.add(appOutputLine(raw, tag, Date.now()));
   });
   onStatus?.(`Showing lines with [${tag}].`);
+  const ending = new AbortController();
   try {
+    const captured = capturing({ simulator, bundleId, signal: anySignal(signal, ending.signal) });
     const ended = await Promise.race([
       launch.exited.then((exit) => ({ kind: "app-exited" as const, exit })),
       log.exited.then((exit) => ({ kind: "log-stopped" as const, exit })),
-      whenAborted(endOfCapture(signal, seconds)).then(() => ({ kind: "ended" as const })),
+      captured.then(() => ({ kind: "captured" as const })),
     ]);
     if (ended.kind === "app-exited" && !hasLaunched && ended.exit.code !== 0) {
+      ending.abort();
+      await captured.catch(() => undefined);
       throw new Error(`Couldn't launch the app. ${exitDetail(ended.exit)}`);
     }
-    if (ended.kind === "app-exited") onStatus?.(`The app exited. ${exitDetail(ended.exit)}`.trim());
+    if (ended.kind === "app-exited") ending.abort(new Error(appExitedText(ended.exit)));
+    if (ended.kind === "log-stopped") ending.abort(new Error(logStoppedNote(ended.exit)));
+    const result = await captured;
+    if (ended.kind === "app-exited") onStatus?.(appExitedText(ended.exit));
     if (ended.kind === "log-stopped") lines.note(logStoppedNote(ended.exit));
     else await drainLog(hurry);
+    return result;
   } finally {
+    ending.abort();
     await launch.stop(hurry);
     // The app may well have quit already.
     await simulator.terminate(bundleId).catch(() => undefined);
   }
 }
+
+const appExitedText = (exit: ToolExit) => `The app exited. ${exitDetail(exit)}`.trim();
 
 export interface AttachOptions extends RecordOptions {
   /** The booted simulator's name or UDID, when several are booted. */
