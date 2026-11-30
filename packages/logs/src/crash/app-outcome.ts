@@ -38,17 +38,15 @@ interface SavedOutcome {
 const REPORT_WAIT_MS = 60_000;
 
 /**
- * Whether the app crashed, from how its process ended, and if so its crash report and summary. Once `signal`
- * aborts, the checks end: an app that quit ends as unknown, since it may have crashed; otherwise the run ends as
- * capturing saw it.
+ * Whether the app crashed, from how its process ended, and if so its crash report and summary. The run ends as
+ * capturing saw it only when the simulator's log confirms a normal exit; a check that can't finish, such as once
+ * `signal` aborts, ends it as unknown.
  */
 export async function appOutcome(
   app: AppRun,
   { signal, onStatus }: { signal?: AbortSignal | undefined; onStatus?: ((text: string) => void) | undefined },
 ): Promise<AppOutcome> {
-  const asSeen = decided({ kind: app.ending });
-  const unchecked =
-    app.ending === "exited" ? unknown("Replay was stopped before checking for a crash") : asSeen;
+  const unchecked = unknown("Replay was stopped before checking for a crash");
   if (signal?.aborted) return unchecked;
   if (app.pid === undefined) return unknown("simctl didn't name the app's process");
   let end: ProcessEnd;
@@ -58,7 +56,8 @@ export async function appOutcome(
     return signal?.aborted ? unchecked : unknown(`couldn't read the simulator's log: ${errorText(error)}`);
   }
   if (end.kind === "unknown") return unknown(end.reason);
-  if (end.kind === "not-crashed") return asSeen;
+  // The one place a run is said not to have crashed.
+  if (end.kind === "not-crashed") return decided({ kind: app.ending });
   onStatus?.(`The app crashed (${end.signal}); waiting for its crash report…`);
   try {
     const found = await waitForCrashReport(

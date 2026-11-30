@@ -155,12 +155,26 @@ describe("deciding how the app's run ended", () => {
     outcome: { kind: "unknown", reason: "Replay was stopped before checking for a crash" },
   };
 
-  it("doesn't call a quit app exited when stopped before the crash check", async () => {
+  it("says the crash wasn't checked, however the run ended, when stopped before the check", async () => {
     const stopped = AbortSignal.abort();
-    expect(await appOutcome(quitApp, { signal: stopped })).toEqual(notChecked);
-    expect(await appOutcome({ ...quitApp, ending: "stopped" }, { signal: stopped })).toEqual({
+    for (const ending of ["exited", "stopped", "timed-out"] as const)
+      expect(await appOutcome({ ...quitApp, ending }, { signal: stopped })).toEqual(notChecked);
+  });
+
+  it("ends as capturing saw it only when the log names a normal exit", async () => {
+    const exitLine = (status: string) =>
+      JSON.stringify({ eventMessage: `[app<com.example.shop>:4242] Process exited: ${status}.` });
+    const forceQuit =
+      "<RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:frontboard(10) code:force-quit(0xfbfbfbfb)>>";
+    await fakeTools([{ call: logShow, stdout: `${exitLine(forceQuit)}\n` }]);
+    expect(await appOutcome({ ...quitApp, ending: "stopped" }, {})).toEqual({
       kind: "decided",
       outcome: { kind: "stopped" },
+    });
+    await fakeTools([{ call: logShow, stdout: `${exitLine("<private>")}\n` }]);
+    expect(await appOutcome(quitApp, {})).toEqual({
+      kind: "decided",
+      outcome: { kind: "unknown", reason: "the simulator's log doesn't say how the app's process ended" },
     });
   });
 
