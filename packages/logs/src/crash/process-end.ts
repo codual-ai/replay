@@ -4,8 +4,10 @@ import { toolOutput } from "../tool-output.js";
 
 const LOG_TIMEOUT_MS = 15_000;
 const BUNDLE_ID = /^[\w.-]+$/;
-// SpringBoard logs how each app process ended, such as `domain:signal(2) code:SIGTRAP(5)` for a crash.
-const SIGNAL_EXIT = /status:<RBSProcessExitStatus\| domain:signal\(\d+\) code:(SIG[A-Z]+)\(\d+\)>/;
+// SpringBoard logs how each app process ended, such as `domain:signal(2) code:SIGTRAP(5)` for a crash, or
+// `domain:frontboard(10) code:force-quit(0xfbfbfbfb)` when quit, or `domain:exit(1) code:0` on a normal exit; a
+// redacted status reads `<private>`.
+const EXIT_STATUS = /status:<RBSProcessExitStatus\| domain:(\w+)\(\d+\) code:([\w-]+)(?:\(\w+\))?>/;
 /** Signals an app dies of when it crashes, rather than when it is quit or killed. */
 const CRASH_SIGNALS: ReadonlySet<string> = new Set([
   "SIGABRT",
@@ -17,8 +19,12 @@ const CRASH_SIGNALS: ReadonlySet<string> = new Set([
   "SIGTRAP",
 ]);
 const eventSchema = z.object({ eventMessage: z.string() });
+const UNSAID: ProcessEnd = {
+  kind: "unknown",
+  reason: "the simulator's log doesn't say how the app's process ended",
+};
 
-/** How an app's process ended: from a crash signal, some other way, or the log doesn't say. */
+/** How an app's process ended: from a crash signal, a recognised normal exit, or the log doesn't say. */
 export type ProcessEnd =
   | { kind: "crashed"; signal: string }
   | { kind: "not-crashed" }
@@ -46,10 +52,15 @@ export async function processEnd(
   for (const line of lines) {
     const message = eventSchema.safeParse(parseJson(line)).data?.eventMessage;
     if (message === undefined) continue;
-    const exitSignal = SIGNAL_EXIT.exec(message)?.[1];
-    return exitSignal !== undefined && CRASH_SIGNALS.has(exitSignal)
-      ? { kind: "crashed", signal: exitSignal }
-      : { kind: "not-crashed" };
+    return endFrom(message);
   }
-  return { kind: "unknown", reason: "the simulator's log doesn't say how the app's process ended" };
+  return UNSAID;
+}
+
+/** Crashed for a crash signal, not crashed for any other status the log names, and unknown for one it doesn't. */
+function endFrom(message: string): ProcessEnd {
+  const [, domain, code] = EXIT_STATUS.exec(message) ?? [];
+  if (domain === undefined || code === undefined) return UNSAID;
+  if (domain === "signal" && CRASH_SIGNALS.has(code)) return { kind: "crashed", signal: code };
+  return { kind: "not-crashed" };
 }
