@@ -19,6 +19,8 @@ export interface CommandChannel {
   close(reason: string): void;
 }
 
+const CANCELLED = "Cancelled.";
+
 export function commandChannel(): CommandChannel {
   const waiting: Letter[] = [];
   let receiver: ((letter: Letter) => void) | undefined;
@@ -26,6 +28,7 @@ export function commandChannel(): CommandChannel {
   return {
     send(command, signal) {
       if (closedReason !== undefined) return Promise.resolve({ ok: false, error: closedReason });
+      if (signal?.aborted) return Promise.resolve({ ok: false, error: CANCELLED });
       return new Promise((answer) => {
         const letter = { command, answer };
         if (receiver !== undefined) {
@@ -38,7 +41,7 @@ export function commandChannel(): CommandChannel {
           "abort",
           () => {
             const index = waiting.indexOf(letter);
-            if (index !== -1) waiting.splice(index, 1)[0]?.answer({ ok: false, error: "Cancelled." });
+            if (index !== -1) waiting.splice(index, 1)[0]?.answer({ ok: false, error: CANCELLED });
           },
           { once: true },
         );

@@ -40,20 +40,21 @@ export async function waitFor(
   }
 }
 
-/** Reads the screen until two readings in a row match, or the time limit passes. */
+/** Reads the screen until two readings in a row match, or the time limit passes; says whether it stood still. */
 export async function waitForStillScreen(
   screen: ScreenReader,
   { intervalMs, limitMs }: WaitTiming,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<boolean> {
   let previous = JSON.stringify(await screen.describeScreen());
   const giveUpAt = Date.now() + limitMs;
   while (Date.now() < giveUpAt) {
     await pause(intervalMs, signal);
     const current = JSON.stringify(await screen.describeScreen());
-    if (current === previous) return;
+    if (current === previous) return true;
     previous = current;
   }
+  return false;
 }
 
 const pause = (ms: number, signal: AbortSignal | undefined) =>

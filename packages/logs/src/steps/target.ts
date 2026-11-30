@@ -43,11 +43,18 @@ export const targetText = (target: Target) => `"${target.label ?? `#${target.id 
 const labelName = (element: ScreenElement) =>
   element.label === undefined ? undefined : elementName(element);
 
+/** The app and its window hold everything, so naming them would tap the middle of the screen. */
+const WHOLE_SCREEN_ROLES: ReadonlySet<string> = new Set(["application", "window"]);
+
 function outermost(
   elements: readonly ScreenElement[],
   isMatch: (element: ScreenElement) => boolean,
 ): ScreenElement[] {
-  return elements.flatMap((element) => (isMatch(element) ? [element] : outermost(element.children, isMatch)));
+  return elements.flatMap((element) =>
+    isMatch(element) && !WHOLE_SCREEN_ROLES.has(element.role)
+      ? [element]
+      : outermost(element.children, isMatch),
+  );
 }
 
 function onlyOne(matches: readonly ScreenElement[]): Resolution {

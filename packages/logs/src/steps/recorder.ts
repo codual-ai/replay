@@ -86,12 +86,12 @@ function plan(
   context: Context,
 ): Promise<Planned> {
   if (command.kind === "type") return planTyping(screen, command.text, context);
-  if (command.kind === "tap") return planTap(screen, command.name, command.confirm, context);
+  if (command.kind === "tap") return planTap(screen, command, context);
   return planSwipe(screen, command, context);
 }
 
-async function planTyping(screen: AppScreen, text: string, { timing, signal }: Context): Promise<Planned> {
-  await waitForStillScreen(screen, timing, signal);
+async function planTyping(screen: AppScreen, text: string, context: Context): Promise<Planned> {
+  await waitForStill(screen, context, "nothing was typed");
   return {
     step: { action: "type", text },
     act: () => screen.typeText(text),
@@ -101,11 +101,10 @@ async function planTyping(screen: AppScreen, text: string, { timing, signal }: C
 
 async function planTap(
   screen: AppScreen,
-  name: string,
-  confirm: boolean,
+  named: Extract<RecordCommand, { kind: "tap" }>,
   context: Context,
 ): Promise<Planned> {
-  const { element, target, confirmed } = await pointAt(screen, name, confirm, context);
+  const { element, target, confirmed } = await pointAt(screen, named, context);
   return {
     step: { action: "tap", target, ...confirmed },
     act: () => tapOn(screen, element),
@@ -119,7 +118,7 @@ async function planSwipe(
   context: Context,
 ): Promise<Planned> {
   if (name === undefined) {
-    await waitForStillScreen(screen, context.timing, context.signal);
+    await waitForStill(screen, context, "it wasn't swiped");
     const whole = wholeScreen(await screen.describeScreen());
     return {
       step: { action: "swipe", direction },
@@ -127,12 +126,18 @@ async function planSwipe(
       text: `swiped ${direction}`,
     };
   }
-  const { element, target, confirmed } = await pointAt(screen, name, confirm, context);
+  const { element, target, confirmed } = await pointAt(screen, { name, confirm }, context);
   return {
     step: { action: "swipe", direction, target, ...confirmed },
     act: () => swipeOn(screen, element, direction),
     text: `swiped ${direction} on ${targetText(target)}`,
   };
+}
+
+/** Waits for a still screen; fails, saying what wasn't done, when it never stands still. */
+async function waitForStill(screen: AppScreen, { timing, signal }: Context, notDone: string): Promise<void> {
+  if (!(await waitForStillScreen(screen, timing, signal)))
+    throw new Error(`The screen kept changing, so ${notDone}; try again.`);
 }
 
 interface Pointed {
@@ -147,8 +152,7 @@ interface Pointed {
  */
 async function pointAt(
   screen: AppScreen,
-  name: string,
-  confirm: boolean,
+  { name, confirm }: { name: string; confirm: boolean },
   { timing, signal }: Context,
 ): Promise<Pointed> {
   const { wait, elements } = await waitFor(screen, (read) => resolveName(read, name), timing, signal);

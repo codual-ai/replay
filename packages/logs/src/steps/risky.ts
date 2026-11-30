@@ -23,14 +23,34 @@ const RISKY_PHRASES: readonly string[] = [
 const CAMEL_CASE_BOUNDARY = /(\p{Ll})(\p{Lu})/gu;
 const NOT_A_WORD = /[^\p{L}\p{N}]+/u;
 
+/** Elements that hold a screen's worth of others, so only their own names count, not everything inside them. */
+const CONTAINER_ROLES: ReadonlySet<string> = new Set([
+  "application",
+  "window",
+  "scrollView",
+  "table",
+  "collection",
+  "navigationBar",
+  "tabBar",
+  "alert",
+  "keyboard",
+]);
+
 /**
- * The risky phrase in the element, anything inside it (a button's own text counts) or anything holding it (a tap on
- * a text lands on its button), matched as whole words, so "Payment history" or "Removal" are not "pay" or
- * "remove". The app itself is passed over: its name holds every element. Undefined when there is none.
+ * The risky phrase in the element, anything inside it (a button's own text counts) or the controls holding it and
+ * everything inside them (a tap on a text lands on its button), matched as whole words, so "Payment history" or
+ * "Removal" are not "pay" or "remove". A container holding it counts by its own name; the app not at all, since its
+ * name holds every element. Undefined when there is none.
  */
 export function riskyPhrase(element: ScreenElement, holders: readonly ScreenElement[]): string | undefined {
-  const held = holders.filter((holder) => holder.role !== "application");
-  const names = [...allElements([element]), ...held].flatMap((each) => [each.label, each.id]);
+  const controls = holders.filter((holder) => !CONTAINER_ROLES.has(holder.role));
+  const containers = holders.filter(
+    (holder) => CONTAINER_ROLES.has(holder.role) && holder.role !== "application",
+  );
+  const names = [...allElements([element, ...controls]), ...containers].flatMap((each) => [
+    each.label,
+    each.id,
+  ]);
   const spaced = names.flatMap((name) => (name === undefined ? [] : [spacedWords(name)]));
   return RISKY_PHRASES.find((phrase) => spaced.some((words) => words.includes(` ${phrase} `)));
 }

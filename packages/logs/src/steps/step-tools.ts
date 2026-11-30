@@ -53,11 +53,19 @@ export function registerStepTools(server: McpServer, folder: string): void {
         // Until the app is up, cancelling the request cancels the recording.
         const cancel = () => started.session.cancel();
         signal.addEventListener("abort", cancel, { once: true });
+        if (signal.aborted) cancel();
+        let first: Reply;
         try {
-          return replied(await started.session.send({ kind: "screen" }));
+          first = await started.session.send({ kind: "screen" });
         } finally {
           signal.removeEventListener("abort", cancel);
         }
+        if (first.ok) return first.text;
+        // A recording that never showed its screen is ended, so it frees the simulator for the next start.
+        started.session.cancel();
+        await started.session.ended.catch(() => undefined);
+        if (recording === started) recording = undefined;
+        return failed(first.error);
       }),
   );
   server.registerTool(
@@ -108,10 +116,14 @@ export function registerStepTools(server: McpServer, folder: string): void {
     },
     () =>
       answer(async () => {
-        if (recording === undefined) return failed(NOT_RECORDING);
-        const { session } = recording;
-        recording = undefined;
-        return recordedText(folder, await session.finish());
+        const finishing = recording;
+        if (finishing === undefined) return failed(NOT_RECORDING);
+        // Kept until finished, so the agent hanging up meanwhile still cancels it.
+        try {
+          return recordedText(folder, await finishing.session.finish());
+        } finally {
+          if (recording === finishing) recording = undefined;
+        }
       }),
   );
 }

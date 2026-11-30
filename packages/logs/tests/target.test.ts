@@ -27,6 +27,11 @@ describe("pointing at an element while recording", () => {
     expect(resolveName(screen, "Start playing")).toEqual({ kind: "found", element: startPlaying });
   });
 
+  it("never names the app itself, even when it shares the name", () => {
+    const cards = button(["Cards"]);
+    expect(resolveName([app([cards])], "Cards")).toEqual({ kind: "found", element: cards });
+  });
+
   it("calls a name on several elements ambiguous, and passes over look-alikes", () => {
     const screen = [app([button(["Join"]), button(["Join"]), button(["Join now"]), button(["join"])])];
     expect(resolveName(screen, "Join")).toEqual({ kind: "ambiguous", count: 2 });

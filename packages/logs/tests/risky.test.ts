@@ -22,6 +22,24 @@ describe("risky elements", () => {
     expect(riskyPhrase(label, [element("application", { label: "Send It" })])).toBeUndefined();
   });
 
+  it("reads the whole control holding a safe text, but only a container's own name", () => {
+    const label = element("text", { label: "Continue", id: "continue-label" });
+    const control = element(
+      "button",
+      {},
+      [0, 0, 100, 40],
+      [label, element("text", { label: "Delete account" })],
+    );
+    expect(riskyPhrase(label, [app([control]), control])).toBe("delete");
+    const list = element(
+      "scrollView",
+      {},
+      [0, 0, 393, 852],
+      [label, element("text", { label: "Send the code" })],
+    );
+    expect(riskyPhrase(label, [app([list]), list])).toBeUndefined();
+  });
+
   it("doesn't join two names into a phrase", () => {
     expect(riskyPhrase(element("button", { label: "Sign", id: "out" }), [])).toBeUndefined();
   });

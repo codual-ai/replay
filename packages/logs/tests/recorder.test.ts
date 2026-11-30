@@ -68,6 +68,30 @@ describe("recording steps", () => {
     expect(actions).toEqual([]);
   });
 
+  it("types nothing while the screen keeps changing", async () => {
+    let reading = 0;
+    const { screen, actions } = fakeScreen([]);
+    screen.describeScreen = async () => [app([element("text", { label: String(reading++) })])];
+    const channel = commandChannel();
+    void recordSteps(screen, channel, new AbortController().signal, QUICK);
+    expect(await channel.send({ kind: "type", text: "Friday" })).toEqual({
+      ok: false,
+      error: "The screen kept changing, so nothing was typed; try again.",
+    });
+    expect(actions).toEqual([]);
+  });
+
+  it("never hands over a command cancelled before it was sent", async () => {
+    const channel = commandChannel();
+    expect(await channel.send({ kind: "tap", name: "Deck", confirm: false }, AbortSignal.abort())).toEqual({
+      ok: false,
+      error: "Cancelled.",
+    });
+    const taken = channel.receive(new AbortController().signal);
+    void channel.send({ kind: "done" });
+    expect((await taken).command).toEqual({ kind: "done" });
+  });
+
   it("withdraws a command cancelled before the recorder takes it", async () => {
     const channel = commandChannel();
     const cancel = new AbortController();

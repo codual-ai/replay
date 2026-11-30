@@ -116,6 +116,23 @@ describe("recording steps over MCP", { timeout: 30_000 }, () => {
     await expect(readFile(path.join(folder, ".replay", "steps", "deck.json"))).rejects.toThrow("ENOENT");
   });
 
+  it("ends a recording whose screen never showed, so the next one can start", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([
+      ...replies,
+      logStream([]),
+      { call: ["xcrun", "simctl", "launch"], stdout: "Cards: 42\r\n", hangMs: 60_000 },
+      { call: ["xcodebuild", "build-for-testing"], makesTestPlan: true },
+      { call: ["xcodebuild", "test-without-building"], exitCode: 65 },
+    ]);
+    const client = await connect(folder);
+    const first = await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
+    expect(first.isError).toBe(true);
+    expect(await lockHeld()).toBe(false);
+    const second = await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
+    expect(second.text).not.toContain("A recording is going already");
+  });
+
   it("frees the simulator and quits the app when the helper can't start", async () => {
     const { folder, replies } = await buildableApp();
     const calls = await fakeTools([
