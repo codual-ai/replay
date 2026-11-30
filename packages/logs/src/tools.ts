@@ -12,6 +12,8 @@ import {
 import { LANGUAGE_NAMES } from "./debug-logs/languages.js";
 import { recordAttached, recordLaunch } from "./record.js";
 import { type ListedRun, listRuns, readRun, runTitle } from "./runs.js";
+import { replayLaunch } from "./steps/replay-launch.js";
+import { stepNameSchema } from "./steps/step-file.js";
 import { registerStepTools } from "./steps/step-tools.js";
 import { tagSchema } from "./tag.js";
 import { answer, formatForAgent, LINES_NOTE } from "./tool-replies.js";
@@ -28,7 +30,7 @@ export const ATTACH_NOTE =
 
 /** How the agent's tools fit together, for the server's instructions. */
 export const DEBUG_LOOP =
-  "To see what the app does: add_debug_log for each value you need, all with one tag; run_and_collect with that tag; read the lines and fix the code; repeat as needed. After the fix, run_and_collect again, then compare_runs, and put its markdown in your final message as the proof. Before finishing, always call remove_debug_logs so no debug lines are left in the code.";
+  "To see what the app does: add_debug_log for each value you need, all with one tag; run_and_collect with that tag (when the bug takes taps to reach, record them once with start_recording, tap, type_text, swipe and stop_recording, then pass their name as steps to every run_and_collect); read the lines and fix the code; repeat as needed. After the fix, run_and_collect again, then compare_runs, and put its markdown in your final message as the proof. Before finishing, always call remove_debug_logs so no debug lines are left in the code.";
 
 /** Registers Replay's tools for the app in `folder`; every result is text, and errors come back as text too. */
 export function registerTools(server: McpServer, folder: string): void {
@@ -36,10 +38,27 @@ export function registerTools(server: McpServer, folder: string): void {
     "run_and_collect",
     {
       description: `Builds and launches the app on Replay's simulator and returns the lines holding [tag], from print() and the unified log, once the app exits or after \`seconds\` (default ${DEFAULT_SECONDS}). The lines are saved as a run. Add the lines first with add_debug_log, and remove them with remove_debug_logs when done.`,
-      inputSchema: z.strictObject({ tag: tagSchema, seconds: seconds.optional() }),
+      inputSchema: z.strictObject({
+        tag: tagSchema,
+        seconds: seconds.optional(),
+        steps: stepNameSchema
+          .optional()
+          .describe(
+            "Steps recorded with start_recording: replays them after launch, then ends the run; it fails at the first step that can't be done.",
+          ),
+      }),
     },
-    ({ tag, seconds = DEFAULT_SECONDS }, { signal }) =>
-      answer(async () => formatForAgent(folder, await recordLaunch(folder, tag, { seconds, signal }))),
+    ({ tag, seconds, steps }, { signal }) =>
+      answer(async () => {
+        if (steps === undefined) {
+          const run = await recordLaunch(folder, tag, { seconds: seconds ?? DEFAULT_SECONDS, signal });
+          return formatForAgent(folder, run);
+        }
+        if (seconds !== undefined)
+          throw new Error("A run with steps ends after them, so it takes no seconds.");
+        const { run, result } = await replayLaunch(folder, tag, steps, { signal });
+        return { text: formatForAgent(folder, run), isError: result.kind === "failed" };
+      }),
   );
   server.registerTool(
     "tail",

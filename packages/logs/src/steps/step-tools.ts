@@ -36,7 +36,7 @@ export function registerStepTools(server: McpServer, folder: string): void {
     "start_recording",
     {
       description:
-        "Builds and launches the app on Replay's simulator, capturing the lines holding [tag], and starts recording steps as `name`: each tap, type_text and swipe you make is saved by what it acted on, never where. Returns the screen. Call stop_recording when the bug shows.",
+        "Builds and launches the app on Replay's simulator, capturing the lines holding [tag], and starts recording steps as `name`: each tap, type_text and swipe you make is saved by what it acted on, so run_and_collect with `steps` can replay them. Returns the screen. Call stop_recording when the bug shows.",
       inputSchema: z.strictObject({ tag: tagSchema, name: stepNameSchema }),
     },
     ({ tag, name }, { signal }) =>
@@ -130,7 +130,9 @@ export function registerStepTools(server: McpServer, folder: string): void {
 
 function recordedText(folder: string, { run, saved, cutShort }: RecordedRun): ToolReply {
   const savedText =
-    saved.kind === "saved" ? `Saved ${stepCount(saved.stepCount)} in ${saved.file}.` : saved.reason;
+    saved.kind === "saved"
+      ? `Saved ${stepCount(saved.stepCount)} in ${saved.file}; replay them with run_and_collect and steps.`
+      : saved.reason;
   const ending = cutShort === undefined ? [] : [`The recording ended early: ${cutShort}`];
   return {
     text: [...ending, savedText, "", formatForAgent(folder, run)].join("\n"),

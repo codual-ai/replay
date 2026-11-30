@@ -21,6 +21,8 @@ export interface FakeReply {
    * the next screen, and every request is logged as a call `["helper", command, …]`.
    */
   helperScreens?: readonly unknown[];
+  /** Writes this to the file the call's last argument names, as `simctl io screenshot` does. */
+  writesLastArgument?: string;
 }
 
 const ORIGINAL_PATH = process.env.PATH;
@@ -45,6 +47,7 @@ if (reply.laterStdout) setTimeout(() => process.stdout.write(reply.laterStdout),
 process.stderr.write(reply.stderr || "");
 process.exitCode = reply.exitCode || 0;
 if (reply.hangMs) setTimeout(() => {}, reply.hangMs);
+if (reply.writesLastArgument !== undefined) fs.writeFileSync(call[call.length - 1], reply.writesLastArgument);
 if (reply.makesTestPlan) {
   const products = path.join(call[call.indexOf("-derivedDataPath") + 1], "Build", "Products");
   fs.mkdirSync(products, { recursive: true });

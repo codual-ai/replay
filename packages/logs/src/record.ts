@@ -65,6 +65,7 @@ interface CaptureContext {
   bundleId: string;
   /** Aborts when the user stops, the app exits or the unified log stops. */
   signal: AbortSignal;
+  lines: Collector;
 }
 
 async function launchAndCapture<T>(
@@ -103,9 +104,13 @@ async function launchAndCapture<T>(
 }
 
 /** Starts the UI-test helper against the launched app for the drive, and stops it however the drive ends. */
-async function driveWithHelper<T>({ simulator, bundleId, signal }: CaptureContext, drive: Drive<T>) {
+async function driveWithHelper<T>({ simulator, bundleId, signal, lines }: CaptureContext, drive: Drive<T>) {
   const helper = await simulator.startHelper(bundleId, signal);
-  const app = { screen: helper };
+  const app = {
+    screen: helper,
+    screenshot: (file: string) => simulator.screenshot(file, signal),
+    note: lines.note,
+  };
   let result: T;
   try {
     result = await drive(app, signal);
@@ -144,7 +149,7 @@ async function captureLaunch<T>(
   onStatus?.(`Showing lines with [${tag}].`);
   const ending = new AbortController();
   try {
-    const captured = capturing({ simulator, bundleId, signal: anySignal(signal, ending.signal) });
+    const captured = capturing({ simulator, bundleId, lines, signal: anySignal(signal, ending.signal) });
     const ended = await Promise.race([
       launch.exited.then((exit) => ({ kind: "app-exited" as const, exit })),
       log.exited.then((exit) => ({ kind: "log-stopped" as const, exit })),

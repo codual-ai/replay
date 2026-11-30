@@ -11,8 +11,13 @@ export interface WaitTiming {
   limitMs: number;
 }
 
+/** How long a step waits for its element to appear and stop moving. */
+export const STEP_TIMING: WaitTiming = { intervalMs: 250, limitMs: 15_000 };
+/** How long the last step's screen gets to settle before the run ends. */
+export const LAST_SCREEN_TIMING: WaitTiming = { intervalMs: 250, limitMs: 5_000 };
+
 /** The element once it is found on a still screen; else, at the time limit, why not (`unsettled`: found, but the screen never stood still). */
-type Wait = Resolution | { kind: "unsettled" };
+export type Wait = Resolution | { kind: "unsettled" };
 
 /**
  * Reads the screen until it reads the same twice in a row with `locate` finding its element, so a step never acts

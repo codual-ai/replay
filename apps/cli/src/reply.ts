@@ -9,6 +9,9 @@ Usage:
   replay run <tag> [folder] --record <name>
       Build and launch the app like replay logs, then record the taps, typing and swipes you type in, by
       what they act on, as .replay/steps/<name>.json. Type done to save them.
+  replay run <tag> [folder] --steps <name>
+      Launch the app and replay the steps, then save the tagged lines as a run. Stops at the first step
+      it can't do, with a screenshot, and never taps a risky element unless it was recorded with --confirm.
   replay logs add <tag> <file>:<line> [message] [--expression <code>]
       Add a log line holding [tag] above the line, marked so Replay can remove exactly it.
   replay logs list [tag]

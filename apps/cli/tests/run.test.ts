@@ -3,10 +3,13 @@ import { parseRecordLine } from "../src/record-line.js";
 import { run } from "../src/run.js";
 
 describe("replay run", () => {
-  it("takes a tag and a --record name that is safe as a file name", async () => {
+  it("takes a tag and exactly one of --record and --steps", async () => {
     await expect(run([])).rejects.toThrow("Name the tag to capture.");
-    await expect(run(["TASK-1"])).rejects.toThrow("Record steps with replay run <tag> --record <name>.");
-    await expect(run(["TASK-1", "--record", "../deck"])).rejects.toThrow("A steps name is 1 to 64 letters");
+    const usage =
+      "Record steps with replay run <tag> --record <name>, or replay them with replay run <tag> --steps <name>.";
+    await expect(run(["TASK-1"])).rejects.toThrow(usage);
+    await expect(run(["TASK-1", "--record", "a", "--steps", "b"])).rejects.toThrow(usage);
+    await expect(run(["TASK-1", "--steps", "../deck"])).rejects.toThrow("A steps name is 1 to 64 letters");
   });
 });
 

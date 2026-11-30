@@ -5,7 +5,8 @@ import type { Target } from "./step-file.js";
 export type Resolution =
   | { kind: "found"; element: ScreenElement }
   | { kind: "missing" }
-  | { kind: "ambiguous"; count: number };
+  | { kind: "ambiguous"; count: number }
+  | { kind: "other-screen"; title: string | undefined };
 
 /** The title of the screen: its navigation bar's name, when it has exactly one; none otherwise. */
 export function screenTitle(elements: readonly ScreenElement[]): string | undefined {
@@ -24,6 +25,23 @@ export function targetOf(element: ScreenElement, title: string | undefined): Tar
     ...(element.id === undefined ? {} : { id: element.id }),
     ...(title === undefined ? {} : { screen: title }),
   };
+}
+
+/** The one element matching every part the target names, exactly; a match inside a match counts as that one. */
+export function resolveTarget(elements: readonly ScreenElement[], target: Target): Resolution {
+  if (target.screen !== undefined) {
+    const title = screenTitle(elements);
+    if (title !== target.screen) return { kind: "other-screen", title };
+  }
+  return onlyOne(
+    outermost(
+      elements,
+      (element) =>
+        element.role === target.role &&
+        (target.id === undefined || element.id === target.id) &&
+        (target.label === undefined || labelName(element) === target.label),
+    ),
+  );
 }
 
 /** The one element a person named, by its id, its label or the name it reads as. */

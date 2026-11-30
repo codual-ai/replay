@@ -12,6 +12,7 @@ export { recordAttached, recordLaunch } from "./record.js";
 export { type Run, runPath, runTitle } from "./runs.js";
 export type { RecordCommand, Reply } from "./steps/record-command.js";
 export { type RecordedRun, startRecording } from "./steps/recording-session.js";
+export { replayLaunch } from "./steps/replay-launch.js";
 export { DIRECTIONS, type Direction, parseStepName, type StepName, stepCount } from "./steps/step-file.js";
 export { parseTag, type Tag } from "./tag.js";
 export { ATTACH_NOTE, DEBUG_LOOP, registerTools } from "./tools.js";

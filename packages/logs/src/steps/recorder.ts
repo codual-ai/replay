@@ -157,7 +157,7 @@ async function pointAt(
 ): Promise<Pointed> {
   const { wait, elements } = await waitFor(screen, (read) => resolveName(read, name), timing, signal);
   const quoted = JSON.stringify(name);
-  if (wait.kind === "missing")
+  if (wait.kind === "missing" || wait.kind === "other-screen")
     throw new Error(`Nothing on this screen has the label or id ${quoted}; send screen to see what's there.`);
   if (wait.kind === "ambiguous")
     throw new Error(`${wait.count} elements have the label or id ${quoted}; name one by its id.`);

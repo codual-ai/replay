@@ -9,6 +9,7 @@ import {
   type RecordedRun,
   type Reply,
   type Run,
+  replayLaunch,
   runPath,
   runTitle,
   type StepName,
@@ -19,27 +20,29 @@ import {
 import { parseRecordLine, RECORD_HELP } from "./record-line.js";
 import { listenForStops, type Stops } from "./stop-signals.js";
 
-const USAGE = "Record steps with replay run <tag> --record <name>.";
+const USAGE =
+  "Record steps with replay run <tag> --record <name>, or replay them with replay run <tag> --steps <name>.";
 
 /**
  * `replay run <tag> [folder] --record <name>`: launches the app and records the taps, typing and swipes typed in,
- * by what they act on, saving the tagged lines meanwhile as a run.
+ * by what they act on. `--steps <name>` replays them instead. Either way, the tagged lines are saved as a run.
  */
 export async function run(args: readonly string[]): Promise<void> {
   const { positionals, values } = parseArgs({
     args: [...args],
     allowPositionals: true,
-    options: { record: { type: "string" } },
+    options: { record: { type: "string" }, steps: { type: "string" } },
   });
   const [tagText, folderText = ".", ...extra] = positionals;
   if (tagText === undefined) throw new Error(`Name the tag to capture. ${USAGE}`);
   if (extra.length > 0) throw new Error(`Unknown arguments: ${extra.join(" ")}.`);
-  if (values.record === undefined) throw new Error(USAGE);
+  if ((values.record === undefined) === (values.steps === undefined)) throw new Error(USAGE);
   const tag = parseTag(tagText);
   const folder = path.resolve(folderText);
   const stops = listenForStops();
   try {
-    await record(folder, tag, parseStepName(values.record), stops);
+    if (values.record !== undefined) await record(folder, tag, parseStepName(values.record), stops);
+    else if (values.steps !== undefined) await replay(folder, tag, parseStepName(values.steps), stops);
   } finally {
     stops.dispose();
   }
@@ -51,6 +54,12 @@ const captureOptions = (stops: Stops) => ({
   onLine: (line: LogLine) => process.stdout.write(`${displayLine(line)}\n`),
   onStatus: (text: string) => process.stderr.write(`${text}\n`),
 });
+
+async function replay(folder: string, tag: Tag, name: StepName, stops: Stops): Promise<void> {
+  const { run, result } = await replayLaunch(folder, tag, name, captureOptions(stops));
+  writeRun(folder, run);
+  if (result.kind === "failed") process.exitCode = 1;
+}
 
 async function record(folder: string, tag: Tag, name: StepName, stops: Stops): Promise<void> {
   const session = startRecording(folder, tag, name, captureOptions(stops));
@@ -73,7 +82,7 @@ async function record(folder: string, tag: Tag, name: StepName, stops: Stops): P
     input.prompt();
   }
   input.close();
-  writeRecorded(folder, await session.finish());
+  writeRecorded(folder, name, await session.finish());
 }
 
 function show(reply: Reply): void {
@@ -81,7 +90,7 @@ function show(reply: Reply): void {
   else process.stderr.write(`${reply.error}\n`);
 }
 
-function writeRecorded(folder: string, { run, saved, cutShort }: RecordedRun): void {
+function writeRecorded(folder: string, name: StepName, { run, saved, cutShort }: RecordedRun): void {
   if (cutShort !== undefined) process.stderr.write(`The recording ended early: ${cutShort}\n`);
   writeRun(folder, run);
   if (saved.kind === "not-saved") {
@@ -89,7 +98,11 @@ function writeRecorded(folder: string, { run, saved, cutShort }: RecordedRun): v
     process.exitCode = 1;
     return;
   }
-  process.stderr.write(`Saved ${stepCount(saved.stepCount)} in ${saved.file}.\n`);
+  const here = path.relative(process.cwd(), folder);
+  const command = `replay run ${run.tag}${here === "" ? "" : ` ${here}`} --steps ${name}`;
+  process.stderr.write(
+    `Saved ${stepCount(saved.stepCount)} in ${saved.file}. Replay them with ${command}.\n`,
+  );
 }
 
 function writeRun(folder: string, run: Run): void {

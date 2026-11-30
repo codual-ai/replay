@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "steps": [
+    {
+      "action": "tap",
+      "target": {
+        "role": "text",
+        "label": "Tables"
+      }
+    },
+    {
+      "action": "tap",
+      "target": {
+        "role": "button",
+        "label": "Create a table",
+        "id": "action-create-a-table"
+      }
+    },
+    {
+      "action": "tap",
+      "target": {
+        "role": "button",
+        "label": "Create table",
+        "id": "sheet-primary"
+      }
+    },
+    {
+      "action": "tap",
+      "target": {
+        "role": "button",
+        "label": "Start playing",
+        "id": "sheet-primary"
+      }
+    },
+    {
+      "action": "tap",
+      "target": {
+        "role": "text",
+        "label": "Deck",
+        "id": "pile-stock"
+      }
+    }
+  ]
+}

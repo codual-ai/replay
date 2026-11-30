@@ -18,14 +18,14 @@ so nobody copies logs by hand.
 - `replay logs TASK-123 --attach [--device <udid>]`: read the unified log of the app already running on the booted
   simulator. `print()` output from an app run in Xcode goes to Xcode's console, so log with `Logger` or `os_log`, or
   run without `--attach`.
-- `replay run TASK-123 [folder] --record <name>`: record the taps that reach a bug, by what was tapped. See
-  [Steps to a bug](#steps-to-a-bug).
+- `replay run TASK-123 [folder] --record <name>` and `replay run TASK-123 [folder] --steps <name>`: record the taps
+  that reach a bug once, then replay them on every run. See [Steps to a bug](#steps-to-a-bug).
 - `replay compare <runA> <runB> [--tag <tag>] [--markdown] [--all]`: what changed between two runs, such as a run
   before a fix and one after. A run is its number, or `last` or `previous` for the tag (by default the newest run's).
   Lines pair by their label, the part up to the first `:` or `=` (or, without one, the line with its numbers and ids left
   out), not by position, so `[CART-7] subtotal: 0.0` before and `[CART-7] subtotal: 42.0` after show as one
   change; a repeated label pairs equal values first, then the rest in order. `--markdown` prints a summary and a table to paste into a pull request.
-- `replay mcp [folder]`: serve the agent's tools over stdio: `run_and_collect(tag, seconds?)`,
+- `replay mcp [folder]`: serve the agent's tools over stdio: `run_and_collect(tag, seconds?, steps?)`,
   `tail(tag, seconds)`, `get_run(runId)`, `list_runs(tag?)`, `compare_runs(runA?, runB?, tag?)`, the recording tools
   and the debug log tools below.
 - `replay logs add <tag> <file>:<line> [message] [--expression <code>]`, `replay logs list [tag]` and
@@ -35,8 +35,8 @@ so nobody copies logs by hand.
 
 ## Steps to a bug
 
-Some bugs only show after a few taps. Record them once, as a file that says what was tapped, so the way to the bug
-is written down rather than remembered.
+Some bugs only show after a few taps. Record them once and Replay does them again on every run, so a run before the
+fix and one after reach the same screen and `compare` shows only what the fix changed.
 
 `replay run TASK-123 --record deck-bug` builds and launches the app, shows its screen and takes commands, one per line,
 until `done` (or Ctrl+D; Ctrl+C ends without saving):
@@ -58,9 +58,23 @@ The steps are saved as `.replay/steps/deck-bug.json`, a short file to commit wit
 element's role, label and id, and the title of the screen it was on, never a position. Typed text is saved as
 written, so don't type passwords while recording.
 
+`replay run TASK-123 --steps deck-bug`, or `run_and_collect(tag, steps)`, launches the app on Replay's own
+simulator and does each step once its element is on screen and the screen has stopped changing, waiting up to 15 s.
+The run ends after the last step, and its notes say how the replay went. A step whose element isn't there, or
+matches more than one element, ends the run as failed with a screenshot, and nothing else is tapped in its place:
+
+```text
+Step 4: couldn't find "Start playing" on this screen.
+Screenshot: .replay/screenshots/deck-bug-step-4-1796010000000.png
+```
+
 Replay won't tap or swipe an element that looks risky (delete, remove, pay, purchase, send, sign out and the like,
-in its label, its id, the text inside it or the control holding it) unless you send it with `tap --confirm <name>`
-(`confirm: true` over MCP), and the step is saved as confirmed.
+in its label, its id, the text inside it or the control holding it) unless the step was recorded with
+`tap --confirm <name>` (`confirm: true` over MCP). The check runs on the element found while replaying, not on the
+saved name.
+
+The loop: record once → fix → `replay run TASK-123 --steps deck-bug` → `replay compare previous last --markdown` →
+paste the proof.
 
 ## Debug logs
 

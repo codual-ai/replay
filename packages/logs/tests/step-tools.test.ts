@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -10,6 +10,7 @@ import { buildableApp, logStream, OWN_UDID } from "./helpers/simulator.js";
 
 const tablesScreen = app([button(["Create a table"], "action-create-a-table", [22, 231, 349, 71])]);
 const sheetScreen = app([button(["Start playing"], "sheet-primary", [22, 664, 349, 54])]);
+const deleteScreen = app([button(["Delete table"], "delete", [22, 664, 349, 54])]);
 
 const lockHeld = () =>
   readFile(path.join(homedir(), "Library", "Caches", "codual-runner", "locks", "replay.lock"), "utf8").then(
@@ -26,6 +27,7 @@ async function appWithHelper(screens: readonly ReturnType<typeof app>[], launch:
     { call: ["xcrun", "simctl", "launch"], stdout: "[TASK-123] opened\r\n", hangMs: 60_000, ...launch },
     { call: ["xcodebuild", "build-for-testing"], makesTestPlan: true },
     { call: ["xcodebuild", "test-without-building"], helperScreens: screens.map(helperElement) },
+    { call: ["xcrun", "simctl", "io"], writesLastArgument: "PNG" },
   ]);
   const helperCalls = async () => (await calls()).filter((call) => call[0] === "helper");
   return { folder, calls, helperCalls };
@@ -39,9 +41,14 @@ async function until(condition: () => Promise<boolean>, limitMs = 10_000): Promi
   }
 }
 
-// Each test launches the fake app.
-describe("recording steps over MCP", { timeout: 30_000 }, () => {
-  it("records the agent's taps by what they tapped, and frees the simulator after", async () => {
+async function writeSteps(folder: string, steps: unknown[]): Promise<void> {
+  await mkdir(path.join(folder, ".replay", "steps"), { recursive: true });
+  await writeFile(path.join(folder, ".replay", "steps", "deck.json"), JSON.stringify({ version: 1, steps }));
+}
+
+// Each test launches the fake app, and the replay test twice.
+describe("recording and replaying steps over MCP", { timeout: 30_000 }, () => {
+  it("records the agent's taps by what they tapped, then replays them on a new launch", async () => {
     const { folder, helperCalls } = await appWithHelper([tablesScreen, sheetScreen]);
     const client = await connect(folder);
     const started = await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
@@ -60,11 +67,35 @@ describe("recording steps over MCP", { timeout: 30_000 }, () => {
       target: { role: "button", label: "Start playing", id: "sheet-primary" },
     });
 
+    const replayed = await callText(client, "run_and_collect", { tag: "TASK-123", steps: "deck" });
+    expect(replayed.isError).toBe(false);
+    expect(replayed.text).toContain("Run 2 · 1 line · TASK-123");
+    expect(replayed.text).toContain("Replayed all 2 steps.");
     const taps = (await helperCalls()).filter((call) => call[1] === "tap");
     expect(taps).toEqual([
       ["helper", "tap", "196.5", "266.5"],
       ["helper", "tap", "196.5", "691"],
+      ["helper", "tap", "196.5", "266.5"],
+      ["helper", "tap", "196.5", "691"],
     ]);
+    expect(await lockHeld()).toBe(false);
+  });
+
+  it("fails a replay at a risky element recorded without --confirm, and taps nothing", async () => {
+    const { folder, helperCalls } = await appWithHelper([deleteScreen]);
+    await writeSteps(folder, [{ action: "tap", target: { role: "button", label: "Delete table" } }]);
+    const { text, isError } = await callText(await connect(folder), "run_and_collect", {
+      tag: "TASK-123",
+      steps: "deck",
+    });
+    expect(isError).toBe(true);
+    expect(text).toContain(
+      `Step 1: "Delete table" looks risky ("delete") and the step wasn't recorded with --confirm`,
+    );
+    const shot = /\nScreenshot: (\.replay\/screenshots\/deck-step-1-\d+\.png)\n/.exec(text)?.[1];
+    expect(shot).toBeDefined();
+    expect(await readFile(path.join(folder, shot ?? ""), "utf8")).toBe("PNG");
+    expect((await helperCalls()).some((call) => call[1] === "tap")).toBe(false);
     expect(await lockHeld()).toBe(false);
   });
 
