@@ -1,0 +1,65 @@
+import { z } from "zod";
+
+/** What a crash report says: the exception, the app's own top frames on the crashed thread, and when. */
+export const crashSummarySchema = z.object({
+  exception: z.string(),
+  frames: z.array(z.string()),
+  time: z.string(),
+});
+export type CrashSummary = z.infer<typeof crashSummarySchema>;
+
+/** Whether the simulator's crash report for the crash was saved with the run, or why not. */
+const crashReportSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("saved"), summary: crashSummarySchema }),
+  z.object({ kind: z.literal("not-saved"), summary: crashSummarySchema, reason: z.string() }),
+  z.object({ kind: z.literal("not-found"), reason: z.string() }),
+]);
+export type CrashReport = z.infer<typeof crashReportSchema>;
+
+/**
+ * How a launched app's run ended: it quit, it crashed from `signal`, Replay stopped it, the time ran out, or Replay
+ * couldn't check whether it crashed.
+ */
+export const runOutcomeSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("exited") }),
+  z.object({ kind: z.literal("crashed"), signal: z.string(), report: crashReportSchema }),
+  z.object({ kind: z.literal("stopped") }),
+  z.object({ kind: z.literal("timed-out") }),
+  z.object({ kind: z.literal("unknown"), reason: z.string() }),
+]);
+export type RunOutcome = z.infer<typeof runOutcomeSchema>;
+
+export const CRASH_REPORT_NAME = "crash.ips";
+
+/** Where a run's crash report is saved, relative to the app's folder. */
+export const crashReportFile = (id: number) => `.replay/runs/${id}/${CRASH_REPORT_NAME}`;
+
+/**
+ * The line saying how the run ended, when that is news: `The app crashed: EXC_BAD_ACCESS in CartView.total
+ * (CartView.swift:42). Crash report saved with run 9.`, or `Crash not checked (…).`
+ */
+export function outcomeLine(id: number, outcome: RunOutcome | undefined): string | undefined {
+  if (outcome?.kind === "unknown") return `Crash not checked (${outcome.reason}).`;
+  if (outcome?.kind !== "crashed") return undefined;
+  const { report } = outcome;
+  if (report.kind === "not-found") return report.reason;
+  const [topFrame] = report.summary.frames;
+  const crashed = `The app crashed: ${report.summary.exception}${topFrame === undefined ? "" : ` in ${topFrame}`}.`;
+  // The reason a report wasn't saved is in the run's notes.
+  return `${crashed} ${report.kind === "saved" ? `Crash report saved with run ${id}.` : "The crash report wasn't saved."}`;
+}
+
+/** How the run ended for the agent: the line above, then a crash's signal, time, the app's top frames and report. */
+export function outcomeDetails(id: number, outcome: RunOutcome | undefined): string[] {
+  const line = outcomeLine(id, outcome);
+  if (line === undefined) return [];
+  if (outcome?.kind !== "crashed") return [line];
+  const { report, signal } = outcome;
+  if (report.kind === "not-found") return [line, `Signal: ${signal}.`];
+  const where = report.kind === "saved" ? ` Report: ${crashReportFile(id)}.` : "";
+  return [
+    line,
+    `Signal: ${signal}, at ${report.summary.time}.${where}`,
+    ...report.summary.frames.map((frame) => `  at ${frame}`),
+  ];
+}
