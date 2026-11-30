@@ -128,7 +128,7 @@ describe("capturing a crash", () => {
     await expect(readFile(stale)).rejects.toThrow("ENOENT");
   });
 
-  it("ends as stopped or timed out while the app still runs", async () => {
+  it("ends as timed out after a check, and unchecked when stopped, while the app still runs", async () => {
     const { folder, replies } = await buildableApp();
     const forceQuit = "domain:frontboard(10) code:force-quit(0xfbfbfbfb)";
     await fakeTools([...replies, ...quittingApp(forceQuit, { hangMs: 60_000 })]);
@@ -138,7 +138,8 @@ describe("capturing a crash", () => {
       if (text.startsWith("Showing lines")) stop.abort();
     };
     expect((await recordLaunch(folder, tag, { signal: stop.signal, onStatus })).outcome).toEqual({
-      kind: "stopped",
+      kind: "unknown",
+      reason: "Replay was stopped before checking for a crash",
     });
   });
 

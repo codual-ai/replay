@@ -119,7 +119,10 @@ function crashWords({ id, outcome }: RunHeader): string {
       return `crash not checked in run ${id} (${outcome.reason})`;
     case "crashed":
       return `crashed in run ${id}`;
-    default:
+    // Saved only once the simulator's log confirmed a normal exit.
+    case "exited":
+    case "stopped":
+    case "timed-out":
       return `didn't crash in run ${id}`;
   }
 }

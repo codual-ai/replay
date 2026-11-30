@@ -222,6 +222,8 @@ describe("comparison text", () => {
     await saveRun(folder, tag, [], [], ended(crashed));
     await saveRun(folder, tag, [], [], ended({ kind: "stopped" }));
     await saveRun(folder, tag, [], [], ended({ kind: "unknown", reason: "the log can't be read" }));
+    const unchecked = "Replay was stopped before checking for a crash";
+    await saveRun(folder, tag, [], [], ended({ kind: "unknown", reason: unchecked }));
     const line = "Crashed in run 1 · didn't crash in run 2";
     expect(comparisonText(await compareRuns(folder, { runA: 1, runB: 2 })).split("\n")[2]).toBe(line);
     expect(comparisonMarkdown(await compareRuns(folder, { runA: 1, runB: 2 })).split("\n")[1]).toBe(line);
@@ -234,6 +236,9 @@ describe("comparison text", () => {
     );
     expect(comparisonText(await compareRuns(folder, { runA: 4, runB: 6 }))).toContain(
       "Crashed in run 4 · crash not checked in run 6 (the log can't be read)",
+    );
+    expect(comparisonText(await compareRuns(folder, { runA: 4, runB: 7 }))).toContain(
+      `Crashed in run 4 · crash not checked in run 7 (${unchecked})`,
     );
   });
 
