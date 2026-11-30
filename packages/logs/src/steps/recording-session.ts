@@ -1,9 +1,9 @@
 import { type DrivenRun, driveLaunch, type RecordOptions } from "../record.js";
 import type { Run } from "../runs.js";
 import type { Tag } from "../tag.js";
-import { commandChannel } from "./command-channel.js";
 import type { RecordCommand, Reply } from "./record-command.js";
 import { type RecordingEnd, recordSteps } from "./recorder.js";
+import { recorderQueue } from "./recorder-queue.js";
 import { type StepName, saveSteps } from "./step-file.js";
 
 /** Whether a recording's steps were saved, and where; or why not. */
@@ -38,28 +38,28 @@ export function startRecording(
   name: StepName,
   options: Omit<RecordOptions, "seconds"> = {},
 ): RecordingSession {
-  const channel = commandChannel();
+  const queue = recorderQueue();
   const cancelled = new AbortController();
   const signal = AbortSignal.any([
     cancelled.signal,
     ...(options.signal === undefined ? [] : [options.signal]),
   ]);
-  const ended = driveLaunch(folder, tag, (app, driving) => recordSteps(app.screen, channel, driving), {
+  const ended = driveLaunch(folder, tag, (app, driving) => recordSteps(app.screen, queue, driving), {
     ...options,
     signal,
   })
     .then((driven) => keep(folder, name, driven, signal.aborted))
     .catch((error: unknown) => {
-      channel.close(error instanceof Error ? error.message : String(error));
+      queue.close(error instanceof Error ? error.message : String(error));
       throw error;
     })
-    .finally(() => channel.close("The recording has ended."));
+    .finally(() => queue.close("The recording has ended."));
   // Whoever started the recording reads the outcome from `ended` or `finish`; an early failure isn't left unheard.
   ended.catch(() => undefined);
   return {
-    send: (command, signal) => channel.send(command, signal),
+    send: (command, signal) => queue.send(command, signal),
     async finish() {
-      await channel.send({ kind: "done" });
+      await queue.send({ kind: "done" });
       return ended;
     },
     cancel: () => cancelled.abort(new Error("Cancelled.")),
