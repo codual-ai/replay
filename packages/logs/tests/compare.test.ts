@@ -4,6 +4,7 @@ import { compareRuns, parseRunRef } from "../src/compare/compare-runs.js";
 import { comparisonMarkdown, comparisonText, escapeMarkdown } from "../src/compare/compare-text.js";
 import { compareLines } from "../src/compare/pair-lines.js";
 import type { LogLine } from "../src/lines.js";
+import type { RunOutcome } from "../src/run-outcome.js";
 import { runPath, saveRun } from "../src/runs.js";
 import { parseTag } from "../src/tag.js";
 import { tempFolder } from "./helpers/fake-tools.js";
@@ -208,6 +209,32 @@ describe("comparison text", () => {
       "| `retrying` | `retrying` | — |",
     ]);
     expect(comparisonMarkdown(comparison, { showAll: true })).toContain("| `items:` | `2` | `2` |");
+  });
+
+  it("says which runs crashed, above the lines", async () => {
+    const folder = await tempFolder();
+    const reason = "The app crashed, but no crash report was found.";
+    const crashed = { kind: "crashed", signal: "SIGSEGV", report: { kind: "not-found", reason } } as const;
+    const ended = (outcome: RunOutcome) => async () => ({ outcome });
+    await saveRun(folder, tag, logLines(["[TASK-123] total: 0"]), [], ended(crashed));
+    await saveRun(folder, tag, logLines(["[TASK-123] total: 42"]), [], ended({ kind: "exited" }));
+    await saveRun(folder, tag, logLines(["[TASK-123] total: 42"]));
+    await saveRun(folder, tag, [], [], ended(crashed));
+    await saveRun(folder, tag, [], [], ended({ kind: "stopped" }));
+    await saveRun(folder, tag, [], [], ended({ kind: "unknown", reason: "the log can't be read" }));
+    const line = "Crashed in run 1 · didn't crash in run 2";
+    expect(comparisonText(await compareRuns(folder, { runA: 1, runB: 2 })).split("\n")[2]).toBe(line);
+    expect(comparisonMarkdown(await compareRuns(folder, { runA: 1, runB: 2 })).split("\n")[1]).toBe(line);
+    expect(comparisonText(await compareRuns(folder, { runA: 1, runB: 3 }))).toContain(
+      "Crashed in run 1 · no crash recorded in run 3",
+    );
+    // A crash is worth comparing even when neither run has lines.
+    expect(comparisonText(await compareRuns(folder, { runA: 4, runB: 5 }))).toContain(
+      "Crashed in run 4 · didn't crash in run 5",
+    );
+    expect(comparisonText(await compareRuns(folder, { runA: 4, runB: 6 }))).toContain(
+      "Crashed in run 4 · crash not checked in run 6 (the log can't be read)",
+    );
   });
 
   it("puts values in code spans, so pipes, backticks and @mentions can't break or ping anything", async () => {

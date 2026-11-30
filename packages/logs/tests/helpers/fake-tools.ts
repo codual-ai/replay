@@ -11,6 +11,8 @@ export interface FakeReply {
   exitCode?: number;
   /** Keeps running this long after answering, as a hung tool would. */
   hangMs?: number;
+  /** Written to stdout when told to stop, as simctl names the app's process as it exits. */
+  stdoutOnStop?: string;
   /** Written to stdout `laterMs` after `stdout`, as a tool that logs more later would. */
   laterStdout?: string;
   laterMs?: number;
@@ -49,6 +51,8 @@ if (reply.laterStdout) setTimeout(() => process.stdout.write(reply.laterStdout),
 process.stderr.write(reply.stderr || "");
 process.exitCode = reply.exitCode || 0;
 if (reply.hangMs) setTimeout(() => {}, reply.hangMs);
+if (reply.stdoutOnStop !== undefined)
+  process.on("SIGTERM", () => process.stdout.write(reply.stdoutOnStop, () => process.exit(0)));
 if (reply.writesLastArgument !== undefined) fs.writeFileSync(call[call.length - 1], reply.writesLastArgument);
 if (reply.writesLastArgumentBase64 !== undefined)
   fs.writeFileSync(call[call.length - 1], Buffer.from(reply.writesLastArgumentBase64, "base64"));

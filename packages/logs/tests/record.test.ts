@@ -177,7 +177,7 @@ describe("recording attached", () => {
         { udid: "ONE", name: "iPhone 16", state: "Booted" },
         { udid: "TWO", name: "iPhone 16 Pro", state: "Booted" },
       ]),
-      logStream([]),
+      logStream([], "TWO"),
     ]);
     await recordAttached(await tempFolder(), tag, { device: "iPhone 16 Pro", seconds: 0.2 });
     expect((await calls()).filter((call) => call[2] === "spawn").map((call) => call[3])).toEqual(["TWO"]);

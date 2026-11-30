@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Simulator } from "@codual/runner";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
+import { errorText } from "../error-text.js";
 import { shrinkToWidth } from "./layout.js";
 import { encodePng, readPngFile } from "./png.js";
 
@@ -105,5 +106,3 @@ async function saveScreenshots(
     if (png !== undefined) await writeFile(file, png, { flag: "wx" });
   }
 }
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));

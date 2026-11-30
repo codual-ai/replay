@@ -1,9 +1,10 @@
-import { mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { hasCode } from "./has-code.js";
 import { parseJson } from "./json.js";
 import { type LogLine, mergeByTime } from "./lines.js";
+import { type RunOutcome, runOutcomeSchema } from "./run-outcome.js";
 import { type Tag, tagSchema } from "./tag.js";
 
 // A run file is JSON lines: a header first, then one log line each, oldest first.
@@ -11,6 +12,7 @@ const headerSchema = z.object({
   tag: tagSchema,
   lineCount: z.number().int().nonnegative(),
   notes: z.array(z.string()),
+  outcome: runOutcomeSchema.optional(),
 });
 const lineSchema = z.object({
   time: z.number(),
@@ -19,12 +21,16 @@ const lineSchema = z.object({
   text: z.string(),
 });
 
-/** What a run's header says: its number, its tag, how many lines it holds, and what went wrong while capturing. */
+/**
+ * What a run's header says: its number, its tag, how many lines it holds, what went wrong while capturing, and how
+ * the app's run ended; attached runs and runs saved before Replay kept it have no outcome.
+ */
 export interface RunHeader {
   id: number;
   tag: Tag;
   lineCount: number;
   notes: string[];
+  outcome?: RunOutcome | undefined;
 }
 
 /** One capture of a tag's lines, saved as `.replay/runs/<id>.log` in the app's folder. */
@@ -39,7 +45,8 @@ export type ListedRun =
 
 const RUN_FILE = /^(\d+)\.log$/;
 const MAX_SAVE_ATTEMPTS = 100;
-const HEADER_BYTES = 4_096;
+// Room for the notes and a crash's outcome.
+const HEADER_BYTES = 16_384;
 
 /** Where a folder's runs are kept. */
 export const runsFolder = (folder: string) => path.join(folder, ".replay", "runs");
@@ -47,24 +54,42 @@ export const runsFolder = (folder: string) => path.join(folder, ".replay", "runs
 /** The file a run is saved in. */
 export const runPath = (folder: string, id: number) => path.join(runsFolder(folder), `${id}.log`);
 
-/** Saves the lines, oldest first, as the folder's next run. Two runs saving at once each get their own number. */
+/** What goes in a run's header once it has its number: how the app's run ended, and notes on saving its files. */
+export type RunEnd = (id: number) => Promise<{ outcome?: RunOutcome | undefined; notes?: readonly string[] }>;
+
+/**
+ * Saves the lines, oldest first, as the folder's next run, with the header `end` gives once the run has its number.
+ * Two runs saving at once each get their own number.
+ */
 export async function saveRun(
   folder: string,
   tag: Tag,
   lines: readonly LogLine[],
   notes: readonly string[] = [],
+  end: RunEnd = async () => ({}),
 ): Promise<Run> {
   await mkdir(runsFolder(folder), { recursive: true });
   const merged = mergeByTime(lines);
-  const header = { tag, lineCount: merged.length, notes: [...notes] };
-  const text = [header, ...merged].map((entry) => `${JSON.stringify(entry)}\n`).join("");
   for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
     const id = Math.max(0, ...(await runIds(folder))) + 1;
+    // Creating the file claims the number; until its header is written, the run lists as unreadable.
+    const file = await open(runPath(folder, id), "wx").catch((error: unknown) => {
+      if (hasCode(error, "EEXIST")) return undefined;
+      throw error;
+    });
+    if (file === undefined) continue;
     try {
-      await writeFile(runPath(folder, id), text, { flag: "wx" });
+      const ending = await end(id);
+      const header = {
+        tag,
+        lineCount: merged.length,
+        notes: [...notes, ...(ending.notes ?? [])],
+        outcome: ending.outcome,
+      };
+      await file.writeFile([header, ...merged].map((entry) => `${JSON.stringify(entry)}\n`).join(""));
       return { id, ...header, lines: merged };
-    } catch (error) {
-      if (!hasCode(error, "EEXIST")) throw error;
+    } finally {
+      await file.close();
     }
   }
   throw new Error("Couldn't save the run: too many runs were saving at once.");

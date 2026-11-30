@@ -42,7 +42,8 @@ export async function compareRuns(folder: string, request: CompareRequest = {}):
   const [older, newer] = first < second ? [first, second] : [second, first];
   const [before, after] = await Promise.all([readRun(folder, older), readRun(folder, newer)]);
   const image = await compareImage(folder, before.id, after.id);
-  if (before.lines.length === 0 && after.lines.length === 0 && image.kind !== "saved")
+  const hasCrash = before.outcome?.kind === "crashed" || after.outcome?.kind === "crashed";
+  if (before.lines.length === 0 && after.lines.length === 0 && image.kind !== "saved" && !hasCrash)
     throw new Error(`Runs ${before.id} and ${after.id} have no lines, so there's nothing to compare.`);
   const lines = compareLines(bodies(before), bodies(after));
   return {

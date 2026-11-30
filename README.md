@@ -80,6 +80,14 @@ first logs, taken after the screen settles, and the last screen, in `.replay/run
 `compare` shows each run at its first tagged log, or at its end when the tag never logged. Screenshots stay on your
 machine, and attached runs have none.
 
+When the app crashes during a launched run, Replay finds the simulator's crash report for that app and that run in
+`~/Library/Logs/DiagnosticReports`, parsing no more than the first line of other apps' reports, and saves it as
+`.replay/runs/<n>/crash.ips`. The run, `run_and_collect` and `compare` name the crash:
+
+```
+The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42). Crash report saved with run 9.
+```
+
 The loop: record once → fix → `replay run TASK-123 --steps deck-bug` → `replay compare previous last --markdown` →
 paste the proof.
 

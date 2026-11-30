@@ -5,6 +5,7 @@ import { type LogLine, mergeByTime } from "../src/lines.js";
 import { saveRun } from "../src/runs.js";
 import { parseTag } from "../src/tag.js";
 import { DEBUG_LOOP } from "../src/tools.js";
+import { processExited } from "./helpers/crash-reports.js";
 import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
 import { callText, connect } from "./helpers/mcp.js";
 import { project } from "./helpers/project.js";
@@ -33,6 +34,10 @@ describe("the agent's tools", () => {
     const { folder, replies } = await buildableApp();
     const calls = await fakeTools([
       ...replies,
+      {
+        call: ["xcrun", "simctl", "spawn", OWN_UDID, "log", "show"],
+        stdout: `${processExited(42, "domain:exit(1) code:0")}\n`,
+      },
       logStream([logEvent("[TASK-123] paid", "2026-11-29 04:26:44.414000-0800")]),
       {
         call: ["xcrun", "simctl", "launch"],
@@ -49,9 +54,11 @@ describe("the agent's tools", () => {
       "print [TASK-123] cart total: 42",
     ]);
     const launched = (await calls()).filter((call) => call[2] === "launch" || call[2] === "spawn");
-    expect(launched.map((call) => call.slice(0, 4))).toEqual([
-      ["xcrun", "simctl", "spawn", OWN_UDID],
-      ["xcrun", "simctl", "launch", "--console-pty"],
+    expect(launched.map((call) => call.slice(0, 6))).toEqual([
+      ["xcrun", "simctl", "spawn", OWN_UDID, "log", "stream"],
+      ["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", OWN_UDID],
+      // How the app's process ended, to tell whether it crashed.
+      ["xcrun", "simctl", "spawn", OWN_UDID, "log", "show"],
     ]);
   });
 
@@ -62,7 +69,7 @@ describe("the agent's tools", () => {
         { udid: "OFF", name: SIMULATOR_NAME, state: "Shutdown" },
         { udid: "BOOTED", name: "iPhone 16 Pro", state: "Booted" },
       ]),
-      logStream([logEvent("[TASK-123] paid", "2026-11-29 04:26:44.414000-0800")]),
+      logStream([logEvent("[TASK-123] paid", "2026-11-29 04:26:44.414000-0800")], "BOOTED"),
     ]);
     const client = await connect(folder);
     const { text } = await callText(client, "tail", { tag: "TASK-123", seconds: 1 });

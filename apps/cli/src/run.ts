@@ -8,16 +8,14 @@ import {
   parseTag,
   type RecordedRun,
   type Reply,
-  type Run,
   replayLaunch,
-  runPath,
-  runTitle,
   type StepName,
   startRecording,
   stepCount,
   type Tag,
 } from "@codual/replay-logs";
 import { parseRecordLine, RECORD_HELP } from "./record-line.js";
+import { writeSavedRun } from "./saved-run.js";
 import { listenForStops, type Stops } from "./stop-signals.js";
 
 const USAGE =
@@ -72,7 +70,7 @@ const captureOptions = (stops: Stops) => ({
 
 async function replay(folder: string, tag: Tag, name: StepName, stops: Stops): Promise<void> {
   const { run, result } = await replayLaunch(folder, tag, name, captureOptions(stops));
-  writeRun(folder, run);
+  writeSavedRun(folder, run);
   if (result.kind === "failed") process.exitCode = 1;
 }
 
@@ -107,7 +105,7 @@ function show(reply: Reply): void {
 
 function writeRecorded(folder: string, name: StepName, { run, saved, cutShort }: RecordedRun): void {
   if (cutShort !== undefined) process.stderr.write(`The recording ended early: ${cutShort}\n`);
-  writeRun(folder, run);
+  writeSavedRun(folder, run);
   if (saved.kind === "not-saved") {
     process.stderr.write(`${saved.reason}\n`);
     process.exitCode = 1;
@@ -125,8 +123,3 @@ export function replayCommand(tag: Tag, folder: string, name: StepName): string 
 }
 
 const shellQuote = (text: string) => (/^[\w./-]+$/.test(text) ? text : `'${text.replaceAll("'", `'\\''`)}'`);
-
-function writeRun(folder: string, run: Run): void {
-  const saved = path.relative(process.cwd(), runPath(folder, run.id));
-  process.stderr.write(`\n${[`${runTitle(run)} · saved in ${saved}`, ...run.notes].join("\n")}\n`);
-}

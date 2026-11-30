@@ -3,9 +3,10 @@ import { findApp, type Simulator, startTool, type ToolExit, type ToolProcess } f
 import { appOutputLine } from "./app-output.js";
 import type { Drive } from "./app-screen.js";
 import { bootedSimulator } from "./booted-simulator.js";
+import { type AppRun, appOutcome, type CaptureEnding, savedOutcome } from "./crash/app-outcome.js";
 import type { LogLine } from "./lines.js";
 import { replayRunner } from "./replay-runner.js";
-import { type Run, saveRun } from "./runs.js";
+import { type Run, type RunEnd, saveRun } from "./runs.js";
 import { type RunScreenshots, runScreenshots } from "./screenshots/run-screenshots.js";
 import { type Tag, tagPredicate } from "./tag.js";
 import { timeoutSignal } from "./timeout-signal.js";
@@ -29,13 +30,18 @@ const MAX_RUN_LINES = 5_000;
 const LOG_READY_TIMEOUT_MS = 10_000;
 // The unified log hands lines over a moment after they're logged; this waits for the last ones, however capturing ends.
 const LOG_DRAIN_MS = 1_000;
+const PID_LINE = /^(\S+): (\d+)$/;
 
 /**
  * Builds the app in `folder`, launches it on Replay's own simulator and saves the lines holding `tag`, from both its
  * printed output and the unified log, until the app exits, `seconds` pass or `signal` aborts.
  */
 export async function recordLaunch(folder: string, tag: Tag, options: RecordOptions = {}): Promise<Run> {
-  const untilEnd = ({ signal }: CaptureContext) => whenAborted(endOfCapture(signal, options.seconds));
+  const untilEnd = async ({ signal }: CaptureContext): Promise<Captured<undefined>> => {
+    const timeUp = options.seconds === undefined ? undefined : timeoutSignal(options.seconds * 1000);
+    await whenAborted(anySignal(signal, timeUp));
+    return { result: undefined, ending: timeUp?.aborted && !signal.aborted ? "timed-out" : "stopped" };
+  };
   const { run } = await launchAndCapture(folder, tag, untilEnd, options);
   return run;
 }
@@ -56,11 +62,20 @@ export function driveLaunch<T>(
   drive: Drive<T>,
   options: Omit<RecordOptions, "seconds"> = {},
 ): Promise<DrivenRun<T>> {
-  return launchAndCapture(folder, tag, (context) => driveWithHelper(context, drive), options);
+  const driving = async (context: CaptureContext): Promise<Captured<T>> => ({
+    result: await driveWithHelper(context, drive),
+    ending: "stopped",
+  });
+  return launchAndCapture(folder, tag, driving, options);
 }
 
-/** While the app runs: what to do, until done or the context's signal aborts. */
-type Capturing<T> = (context: CaptureContext) => Promise<T>;
+/** While the app runs: what to do, until done or the context's signal aborts; then what it returned, and why it ended. */
+type Capturing<T> = (context: CaptureContext) => Promise<Captured<T>>;
+
+interface Captured<T> {
+  result: T;
+  ending: Exclude<CaptureEnding, "exited">;
+}
 
 interface CaptureContext {
   simulator: Simulator;
@@ -97,9 +112,9 @@ async function launchAndCapture<T>(
       },
     });
     const log = await startUnifiedLog(simulator.udid, tag, lines.add, signal);
-    let result: T;
+    let launched: Launched<T>;
     try {
-      result = await captureLaunch(
+      launched = await captureLaunch(
         { simulator, bundleId: built.bundleId, tag, log, lines, screenshots },
         capturing,
         options,
@@ -107,7 +122,17 @@ async function launchAndCapture<T>(
     } finally {
       await log.stop(options.hurry);
     }
-    const run = await lines.save(folder, tag);
+    const { result, ...ended } = launched;
+    const appRun: AppRun = {
+      ...ended,
+      exitedAt: Date.now(),
+      udid: simulator.udid,
+      bundleId: built.bundleId,
+      appPath: built.appPath,
+    };
+    // Stopping, or stopping in a hurry, ends the crash check too.
+    const outcome = await appOutcome(appRun, { signal: anySignal(signal, options.hurry), onStatus });
+    const run = await lines.save(folder, tag, (id) => savedOutcome(folder, id, outcome));
     await screenshots.save(folder, run.id);
     return { run, result };
   } finally {
@@ -147,6 +172,9 @@ interface Capture {
   screenshots: RunScreenshots;
 }
 
+/** What capturing returned, and the app's process and how its run ended, once the app has quit. */
+type Launched<T> = { result: T } & Pick<AppRun, "pid" | "launchedAt" | "ending">;
+
 /**
  * Launches the app with its output captured while `capturing` runs; the app exiting or the log stopping aborts it.
  * Takes the end screenshot while the app still runs, then quits it.
@@ -155,17 +183,22 @@ async function captureLaunch<T>(
   { simulator, bundleId, tag, log, lines, screenshots }: Capture,
   capturing: Capturing<T>,
   { signal, hurry, onStatus }: RecordOptions,
-): Promise<T> {
-  // simctl's first line names the app's process, so any output means the app did launch.
+): Promise<Launched<T>> {
+  // Any output means the app did launch. simctl's own line naming the app's process, `<bundle id>: <pid>`, comes
+  // once its output is flushed, often only as it exits, so after the app's lines.
   let hasLaunched = false;
+  let pid: number | undefined;
+  const launchedAt = Date.now();
   const launch = simulator.launch(bundleId, (raw) => {
     hasLaunched = true;
+    pid = launchedPid(raw, bundleId) ?? pid;
     lines.add(appOutputLine(raw, tag, Date.now()));
   });
   // Once the app has quit, the screen is the home screen, not the app's.
   void launch.exited.then(() => screenshots.stop());
   onStatus?.(`Showing lines with [${tag}].`);
   const ending = new AbortController();
+  let finished: Pick<Launched<T>, "result" | "ending">;
   try {
     const captured = capturing({
       simulator,
@@ -174,10 +207,10 @@ async function captureLaunch<T>(
       screenshots,
       signal: anySignal(signal, ending.signal),
     });
-    const ended = await Promise.race([
+    const ended: Ended = await Promise.race([
       launch.exited.then((exit) => ({ kind: "app-exited" as const, exit })),
       log.exited.then((exit) => ({ kind: "log-stopped" as const, exit })),
-      captured.then(() => ({ kind: "captured" as const })),
+      captured.then(({ ending }) => ({ kind: "captured" as const, ending })),
     ]);
     if (ended.kind === "app-exited" && !hasLaunched && ended.exit.code !== 0) {
       ending.abort();
@@ -186,12 +219,12 @@ async function captureLaunch<T>(
     }
     if (ended.kind === "app-exited") ending.abort(new Error(appExitedText(ended.exit)));
     if (ended.kind === "log-stopped") ending.abort(new Error(logStoppedNote(ended.exit)));
-    const result = await captured;
+    const { result } = await captured;
     await screenshots.takeEnd();
     if (ended.kind === "app-exited") onStatus?.(appExitedText(ended.exit));
     if (ended.kind === "log-stopped") lines.note(logStoppedNote(ended.exit));
     else await drainLog(hurry);
-    return result;
+    finished = { result, ending: captureEnding(ended) };
   } finally {
     ending.abort();
     await screenshots.stop();
@@ -199,7 +232,24 @@ async function captureLaunch<T>(
     // The app may well have quit already.
     await simulator.terminate(bundleId).catch(() => undefined);
   }
+  // Read only now: simctl names the process as it exits, which may be while it is being stopped.
+  return { ...finished, pid, launchedAt };
 }
+
+/** How capture ended, as the race in `captureLaunch` saw it. */
+type Ended =
+  | { kind: "app-exited" | "log-stopped"; exit: ToolExit }
+  | { kind: "captured"; ending: Captured<unknown>["ending"] };
+
+function captureEnding(ended: Ended): CaptureEnding {
+  if (ended.kind === "captured") return ended.ending;
+  return ended.kind === "app-exited" ? "exited" : "stopped";
+}
+
+const launchedPid = (line: string, bundleId: string) => {
+  const [, name, pid] = PID_LINE.exec(line.trim()) ?? [];
+  return name === bundleId && pid !== undefined ? Number(pid) : undefined;
+};
 
 const appExitedText = (exit: ToolExit) => `The app exited. ${exitDetail(exit)}`.trim();
 
@@ -313,9 +363,9 @@ function collector({ onLine, onStatus }: RecordOptions) {
       notes.push(text);
       onStatus?.(text);
     },
-    save: (folder: string, tag: Tag) => {
+    save: (folder: string, tag: Tag, end?: RunEnd) => {
       const full = `Kept the first ${MAX_RUN_LINES} lines and left out ${leftOut} more.`;
-      return saveRun(folder, tag, lines, leftOut === 0 ? notes : [...notes, full]);
+      return saveRun(folder, tag, lines, leftOut === 0 ? notes : [...notes, full], end);
     },
   };
 }

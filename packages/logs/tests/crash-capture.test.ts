@@ -1,0 +1,195 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { recordLaunch } from "../src/record.js";
+import { readRun } from "../src/runs.js";
+import { parseTag } from "../src/tag.js";
+import { formatForAgent } from "../src/tool-replies.js";
+import { placeReport, processExited, reportTime } from "./helpers/crash-reports.js";
+import { type FakeReply, fakeTools } from "./helpers/fake-tools.js";
+import { BUNDLE_ID, buildableApp, logStream, OWN_UDID } from "./helpers/simulator.js";
+
+const tag = parseTag("TASK-123");
+const PID = 4242;
+const SEGFAULT = "domain:signal(2) code:SIGSEGV(11)";
+const WAITING = "The app crashed (SIGSEGV); waiting for its crash report…";
+
+/**
+ * An app that launches as process PID and quits at once, and the log line saying how its process ended. simctl names
+ * the process as it exits, after the app's own lines.
+ */
+const quittingApp = (exitStatus: string, launch: Omit<FakeReply, "call"> = {}): FakeReply[] => [
+  {
+    call: ["xcrun", "simctl", "spawn", OWN_UDID, "log", "show"],
+    stdout: `${processExited(PID, exitStatus)}\n`,
+  },
+  logStream([]),
+  {
+    call: ["xcrun", "simctl", "launch"],
+    stdout: `Fatal error: Index out of range\r\n${BUNDLE_ID}: ${PID}\n`,
+    ...launch,
+  },
+];
+
+const reportsFolder = async () => {
+  const folder = path.join(homedir(), "Library", "Logs", "DiagnosticReports");
+  await mkdir(folder, { recursive: true });
+  return folder;
+};
+
+describe("capturing a crash", () => {
+  it("saves the crash report and its summary with the run", async () => {
+    const { folder, replies } = await buildableApp();
+    const calls = await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
+    const reports = await reportsFolder();
+    const started = Math.floor(Date.now() / 1000);
+    let placed = Promise.resolve("");
+    const run = await recordLaunch(folder, tag, {
+      onStatus: (text) => {
+        if (text === WAITING)
+          placed = placeReport(reports, "shop-crash", "Shop-2026-11-29-120025.ips", {
+            captureTime: reportTime(Date.now()),
+          });
+      },
+    });
+    const line =
+      "The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42). Crash report saved with run 1.";
+    expect(run.outcome).toMatchObject({ kind: "crashed", signal: "SIGSEGV", report: { kind: "saved" } });
+    expect((await readRun(folder, run.id)).outcome).toEqual(run.outcome);
+    expect(formatForAgent(folder, run)).toContain(line);
+    expect(formatForAgent(folder, run)).toContain("  at CartView.body.getter (CartView.swift:17)");
+    const saved = await readFile(path.join(folder, ".replay", "runs", "1", "crash.ips"), "utf8");
+    expect(saved).toBe(await readFile(await placed, "utf8"));
+    const exitQuery = (await calls()).find((call) => call[5] === "show") ?? [];
+    expect(exitQuery.at(-1)).toContain(`"<${BUNDLE_ID}>:${PID}] Process exited"`);
+    expect(Number(exitQuery[exitQuery.indexOf("--start") + 1]?.slice(1))).toBeGreaterThanOrEqual(started);
+  });
+
+  it("keeps the run when the crash reports can't be looked through", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
+    await mkdir(path.join(homedir(), "Library", "Logs"), { recursive: true });
+    await writeFile(path.join(homedir(), "Library", "Logs", "DiagnosticReports"), "not a folder");
+    const { outcome } = await recordLaunch(folder, tag);
+    expect(outcome?.kind === "crashed" && outcome.report).toMatchObject({
+      kind: "not-found",
+      reason: expect.stringContaining("Replay couldn't look for its crash report"),
+    });
+  });
+
+  it("says so plainly when the app crashed and no report was found", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
+    await reportsFolder();
+    const hurry = new AbortController();
+    const run = await recordLaunch(folder, tag, {
+      hurry: hurry.signal,
+      onStatus: (text) => {
+        if (text === WAITING) hurry.abort();
+      },
+    });
+    expect(run.outcome).toEqual({
+      kind: "crashed",
+      signal: "SIGSEGV",
+      report: { kind: "not-found", reason: "The app crashed, but no crash report was found." },
+    });
+  });
+
+  it("ends as exited, not crashed, when the app quit or was quit, and keeps no earlier run's report", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([...replies, ...quittingApp("domain:frontboard(10) code:force-quit(0xfbfbfbfb)")]);
+    const stale = path.join(folder, ".replay", "runs", "1", "crash.ips");
+    await mkdir(path.dirname(stale), { recursive: true });
+    await writeFile(stale, "left by a run 1 since deleted");
+    expect((await recordLaunch(folder, tag)).outcome).toEqual({ kind: "exited" });
+    await expect(readFile(stale)).rejects.toThrow("ENOENT");
+  });
+
+  it("ends as stopped or timed out while the app still runs", async () => {
+    const { folder, replies } = await buildableApp();
+    const forceQuit = "domain:frontboard(10) code:force-quit(0xfbfbfbfb)";
+    await fakeTools([...replies, ...quittingApp(forceQuit, { hangMs: 60_000 })]);
+    expect((await recordLaunch(folder, tag, { seconds: 0.5 })).outcome).toEqual({ kind: "timed-out" });
+    const stop = new AbortController();
+    const onStatus = (text: string) => {
+      if (text.startsWith("Showing lines")) stop.abort();
+    };
+    expect((await recordLaunch(folder, tag, { signal: stop.signal, onStatus })).outcome).toEqual({
+      kind: "stopped",
+    });
+  });
+
+  it("checks for a crash when simctl names the app's process only as Replay stops it", async () => {
+    const { folder, replies } = await buildableApp();
+    const namedOnStop = { stdout: "", hangMs: 60_000, stdoutOnStop: `${BUNDLE_ID}: ${PID}\n` };
+    await fakeTools([...replies, ...quittingApp(SEGFAULT, namedOnStop)]);
+    await reportsFolder();
+    const statuses: string[] = [];
+    const hurry = new AbortController();
+    const run = await recordLaunch(folder, tag, {
+      seconds: 0.5,
+      hurry: hurry.signal,
+      onStatus: (text) => {
+        statuses.push(text);
+        if (text === WAITING) hurry.abort();
+      },
+    });
+    expect(statuses).toContain(WAITING);
+    expect(run.outcome?.kind).toBe("crashed");
+  });
+
+  it("says the crash wasn't checked when the simulator's log can't be read", async () => {
+    const { folder, replies } = await buildableApp();
+    const logFails = {
+      call: ["xcrun", "simctl", "spawn", OWN_UDID, "log", "show"],
+      stderr: "Bad predicate",
+      exitCode: 1,
+    };
+    await fakeTools([...replies, logFails, ...quittingApp(SEGFAULT)]);
+    const run = await recordLaunch(folder, tag);
+    expect(run.outcome).toEqual({
+      kind: "unknown",
+      reason: "couldn't read the simulator's log: xcrun simctl failed: Bad predicate",
+    });
+    expect(formatForAgent(folder, run)).toContain(
+      "Crash not checked (couldn't read the simulator's log: xcrun simctl failed: Bad predicate).",
+    );
+  });
+
+  it("says the report wasn't saved when it can't be written, rather than claiming it was", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
+    const reports = await reportsFolder();
+    await mkdir(path.join(folder, ".replay", "runs"), { recursive: true });
+    await writeFile(path.join(folder, ".replay", "runs", "1"), "a file where run 1's folder goes");
+    const run = await recordLaunch(folder, tag, {
+      onStatus: (text) => {
+        if (text === WAITING)
+          void placeReport(reports, "shop-crash", "Shop.ips", { captureTime: reportTime(Date.now()) });
+      },
+    });
+    expect(run.outcome).toMatchObject({ kind: "crashed", report: { kind: "not-saved" } });
+    expect(run.notes.some((note) => note.startsWith("Couldn't save the crash report:"))).toBe(true);
+    expect((await readRun(folder, run.id)).outcome).toEqual(run.outcome);
+    expect(formatForAgent(folder, run)).toContain("The crash report wasn't saved.");
+  });
+
+  it("stops waiting for the report as soon as the run is stopped", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
+    await reportsFolder();
+    const stop = new AbortController();
+    let waitingSince = 0;
+    const run = await recordLaunch(folder, tag, {
+      signal: stop.signal,
+      onStatus: (text) => {
+        if (text !== WAITING) return;
+        waitingSince = Date.now();
+        stop.abort();
+      },
+    });
+    expect(Date.now() - waitingSince).toBeLessThan(5_000);
+    expect(run.outcome).toMatchObject({ kind: "crashed", report: { kind: "not-found" } });
+  });
+});

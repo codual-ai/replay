@@ -7,10 +7,9 @@ import {
   parseTag,
   recordAttached,
   recordLaunch,
-  runPath,
-  runTitle,
 } from "@codual/replay-logs";
 import { debugLogs, isDebugLogCommand } from "./debug-logs.js";
+import { writeSavedRun } from "./saved-run.js";
 import { listenForStops } from "./stop-signals.js";
 
 /**
@@ -43,8 +42,7 @@ export async function logs(args: readonly string[]): Promise<void> {
     const run = values.attach
       ? await recordAttached(folder, tag, { ...options, device: values.device })
       : await recordLaunch(folder, tag, options);
-    const saved = path.relative(process.cwd(), runPath(folder, run.id));
-    process.stderr.write(`\n${[`${runTitle(run)} · saved in ${saved}`, ...run.notes].join("\n")}\n`);
+    writeSavedRun(folder, run);
   } finally {
     stops.dispose();
   }

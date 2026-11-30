@@ -1,5 +1,6 @@
 import { formatScreen, type ScreenElement } from "@codual/runner";
 import type { AppScreen } from "../app-screen.js";
+import { errorText } from "../error-text.js";
 import { swipeOn, tapOn, wholeScreen } from "./gestures.js";
 import type { RecordCommand } from "./record-command.js";
 import type { RecorderQueue } from "./recorder-queue.js";
@@ -29,7 +30,7 @@ export async function recordSteps(
   const steps: Step[] = [];
   for (;;) {
     const queued = await queue.next(signal).catch(() => undefined);
-    if (queued === undefined) return { kind: "cut-short", steps, reason: reasonOf(signal.reason) };
+    if (queued === undefined) return { kind: "cut-short", steps, reason: errorText(signal.reason) };
     const { command } = queued;
     if (command.kind === "done") {
       queued.answer({ ok: true, text: `Recorded ${stepCount(steps.length)}.` });
@@ -40,8 +41,8 @@ export async function recordSteps(
       if (done.step !== undefined) steps.push(done.step);
       queued.answer({ ok: true, text: done.text });
     } catch (error) {
-      queued.answer({ ok: false, error: reasonOf(error) });
-      if (signal.aborted) return { kind: "cut-short", steps, reason: reasonOf(signal.reason) };
+      queued.answer({ ok: false, error: errorText(error) });
+      if (signal.aborted) return { kind: "cut-short", steps, reason: errorText(signal.reason) };
     }
   }
 }
@@ -176,5 +177,3 @@ function confirmation(target: Target, phrase: string | undefined, confirm: boole
     `${targetText(target)} looks risky ("${phrase}"), so it wasn't touched. If the bug needs it, send it again with confirm.`,
   );
 }
-
-const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error));

@@ -1,5 +1,6 @@
 import type { ScreenElement } from "@codual/runner";
 import type { AppScreen } from "../app-screen.js";
+import { errorText } from "../error-text.js";
 import { swipeOn, tapOn, wholeScreen } from "./gestures.js";
 import { riskyPhrase } from "./risky.js";
 import { type Step, stepCount, type Target } from "./step-file.js";
@@ -59,8 +60,6 @@ async function failureScreenshot(step: number, { screenshot, signal }: ReplayOpt
   if (signal?.aborted) return { kind: "none", reason: "the replay had stopped." };
   return screenshot(step);
 }
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /** The replay's result in a line or two, for the run's notes and the person waiting. */
 export function outcomeText(outcome: StepsOutcome): string {

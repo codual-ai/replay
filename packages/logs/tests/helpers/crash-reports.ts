@@ -27,3 +27,13 @@ export async function placeReport(
   await writeFile(file, `${text.slice(0, bodyStart)}\n${JSON.stringify(body)}\n`);
   return file;
 }
+
+/** A time as a crash report writes it, such as `2026-11-29 20:00:00.201 +0000`. */
+export const reportTime = (time: number) =>
+  new Date(time).toISOString().replace("T", " ").replace("Z", " +0000");
+
+/** SpringBoard's log line for app process `pid` ending with `status`, as `log show --style ndjson` writes it. */
+export const processExited = (pid: number, status: string) =>
+  JSON.stringify({
+    eventMessage: `[app<com.example.shop>:${pid}] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| ${status}>>.`,
+  });

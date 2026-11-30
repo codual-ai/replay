@@ -38,7 +38,7 @@ export function registerTools(server: McpServer, folder: string): void {
   server.registerTool(
     "run_and_collect",
     {
-      description: `Builds and launches the app on Replay's simulator and returns the lines holding [tag], from print() and the unified log, once the app exits or after \`seconds\` (default ${DEFAULT_SECONDS}). The lines are saved as a run. Add the lines first with add_debug_log, and remove them with remove_debug_logs when done.`,
+      description: `Builds and launches the app on Replay's simulator and returns the lines holding [tag], from print() and the unified log, once the app exits or after \`seconds\` (default ${DEFAULT_SECONDS}). The lines are saved as a run. When the app crashes, the result names the exception and the app's top frames, and the crash report is saved with the run. Add the lines first with add_debug_log, and remove them with remove_debug_logs when done.`,
       inputSchema: z.strictObject({
         tag: tagSchema,
         seconds: seconds.optional(),

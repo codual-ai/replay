@@ -43,6 +43,7 @@ export function comparisonText(
   return [
     heading(comparison),
     comparisonSummary(comparison),
+    ...crashText(comparison),
     imageText(comparison),
     ...section(
       "Changed:",
@@ -75,6 +76,7 @@ export function comparisonMarkdown(
   const warnings = itemsThatFit(quoted, MAX_WARNINGS_LENGTH);
   const top = [
     `**${escapeMarkdown(heading(comparison))}** · ${comparisonSummary(comparison)}`,
+    ...crashText(comparison).map(escapeMarkdown),
     imageMarkdown(comparison),
     ...warnings,
     ...hiddenNote(quoted.length - warnings.length, "warnings").map((note) => `> ${note}`),
@@ -97,6 +99,29 @@ export function comparisonMarkdown(
 function heading({ before, after }: RunComparison): string {
   const tags = before.tag === after.tag ? before.tag : `${before.tag} → ${after.tag}`;
   return `Run ${before.id} → run ${after.id} · ${tags}`;
+}
+
+/**
+ * `Crashed in run 9 · didn't crash in run 10`; a run saved without how it ended, attached or older, has no crash
+ * recorded. Nothing when neither run has an ending.
+ */
+function crashText({ before, after }: RunComparison): string[] {
+  if (before.outcome === undefined && after.outcome === undefined) return [];
+  const text = [before, after].map(crashWords).join(" · ");
+  return [`${text.charAt(0).toUpperCase()}${text.slice(1)}`];
+}
+
+function crashWords({ id, outcome }: RunHeader): string {
+  switch (outcome?.kind) {
+    case undefined:
+      return `no crash recorded in run ${id}`;
+    case "unknown":
+      return `crash not checked in run ${id} (${outcome.reason})`;
+    case "crashed":
+      return `crashed in run ${id}`;
+    default:
+      return `didn't crash in run ${id}`;
+  }
 }
 
 /** Where the before | after screenshot is, or why there is none. */

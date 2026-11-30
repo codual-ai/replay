@@ -133,7 +133,7 @@ describe("a run's screenshots", () => {
     const calls = await fakeTools([
       listedDevices([{ udid: "USERS-UDID", name: "iPhone 16", state: "Booted" }]),
       screenshotReply,
-      logStream([logEvent("[TASK-123] paid", "2026-11-29 04:26:44.414000-0800")]),
+      logStream([logEvent("[TASK-123] paid", "2026-11-29 04:26:44.414000-0800")], "USERS-UDID"),
     ]);
     await recordAttached(folder, tag, { seconds: 0.5 });
     expect((await calls()).some((call) => call[2] === "io")).toBe(false);

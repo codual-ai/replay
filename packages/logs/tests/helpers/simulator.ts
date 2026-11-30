@@ -26,9 +26,12 @@ export const listedDevices = (devices: readonly Device[]): FakeReply => ({
 export const logEvent = (eventMessage: string, timestamp: string) =>
   JSON.stringify({ eventMessage, timestamp, processID: 42, subsystem: "shop" });
 
-/** A unified log stream that writes its banner and these events, then keeps running as the real one does. */
-export const logStream = (events: readonly string[]): FakeReply => ({
-  call: ["xcrun", "simctl", "spawn"],
+/**
+ * A unified log stream on simulator `udid` that writes its banner and these events, then keeps running as the real
+ * one does.
+ */
+export const logStream = (events: readonly string[], udid = OWN_UDID): FakeReply => ({
+  call: ["xcrun", "simctl", "spawn", udid, "log", "stream"],
   stdout: [LOG_BANNER, ...events].map((line) => `${line}\n`).join(""),
   hangMs: 60_000,
 });
