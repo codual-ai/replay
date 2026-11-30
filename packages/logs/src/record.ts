@@ -7,6 +7,7 @@ import type { LogLine } from "./lines.js";
 import { replayRunner } from "./replay-runner.js";
 import { type Run, saveRun } from "./runs.js";
 import { type Tag, tagPredicate } from "./tag.js";
+import { timeoutSignal } from "./timeout-signal.js";
 import { unifiedLogLine } from "./unified-log.js";
 
 export interface RecordOptions {
@@ -222,7 +223,7 @@ async function startUnifiedLog(
     onLine(unifiedLogLine(raw, tag, Date.now()));
   });
   // A slow start isn't a failure: the stream is running, and its lines will come.
-  const slowStart = AbortSignal.timeout(LOG_READY_TIMEOUT_MS);
+  const slowStart = timeoutSignal(LOG_READY_TIMEOUT_MS);
   const exit = await Promise.race([log.exited, ready, whenAborted(anySignal(signal, slowStart))]);
   if (signal?.aborted) {
     await log.stop();
@@ -249,7 +250,7 @@ export const unifiedLogArgs = (udid: string, tag: Tag) => [
 
 /** A signal that aborts when the user stops or, with `seconds`, when the time is up. */
 const endOfCapture = (signal: AbortSignal | undefined, seconds: number | undefined) =>
-  anySignal(signal, seconds === undefined ? undefined : AbortSignal.timeout(seconds * 1000));
+  anySignal(signal, seconds === undefined ? undefined : timeoutSignal(seconds * 1000));
 
 const anySignal = (...signals: (AbortSignal | undefined)[]) =>
   AbortSignal.any(signals.filter((signal) => signal !== undefined));
