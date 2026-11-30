@@ -24,12 +24,12 @@ export interface AppRun {
 }
 
 /** How the run ended, or a crash whose report was found and still has to be saved with the run. */
-export type AppOutcome =
+type AppOutcome =
   | { kind: "decided"; outcome: RunOutcome }
   | { kind: "report-found"; signal: string; summary: CrashSummary; text: string };
 
 /** What goes in the run's header once its number is known: how it ended, and what went wrong saving its report. */
-export interface SavedOutcome {
+interface SavedOutcome {
   outcome: RunOutcome;
   notes: string[];
 }
@@ -39,20 +39,23 @@ const REPORT_WAIT_MS = 60_000;
 
 /**
  * Whether the app crashed, from how its process ended, and if so its crash report and summary. Once `signal`
- * aborts, the checks end and the run ends as capturing saw it.
+ * aborts, the checks end: an app that quit ends as unknown, since it may have crashed; otherwise the run ends as
+ * capturing saw it.
  */
 export async function appOutcome(
   app: AppRun,
   { signal, onStatus }: { signal?: AbortSignal | undefined; onStatus?: ((text: string) => void) | undefined },
 ): Promise<AppOutcome> {
   const asSeen = decided({ kind: app.ending });
-  if (signal?.aborted) return asSeen;
+  const unchecked =
+    app.ending === "exited" ? unknown("Replay was stopped before checking for a crash") : asSeen;
+  if (signal?.aborted) return unchecked;
   if (app.pid === undefined) return unknown("simctl didn't name the app's process");
   let end: ProcessEnd;
   try {
     end = await processEnd(app, app.pid, signal);
   } catch (error) {
-    return signal?.aborted ? asSeen : unknown(`couldn't read the simulator's log: ${errorText(error)}`);
+    return signal?.aborted ? unchecked : unknown(`couldn't read the simulator's log: ${errorText(error)}`);
   }
   if (end.kind === "unknown") return unknown(end.reason);
   if (end.kind === "not-crashed") return asSeen;
@@ -66,7 +69,7 @@ export async function appOutcome(
         signal,
       },
     );
-    if (found.kind !== "found") return notFound(end.signal, notFoundText(found));
+    if (found.kind !== "found") return notFound(end.signal, notFoundText(found, signal));
     const symbolicate = (binary: string, loadAddress: number, address: number) =>
       atos(binary, loadAddress, address, signal);
     const summary = await crashSummary(found.report.body, app.appPath, symbolicate);
@@ -112,9 +115,13 @@ const unknown = (reason: string) => decided({ kind: "unknown", reason });
 const notFound = (signal: string, reason: string) =>
   decided({ kind: "crashed", signal, report: { kind: "not-found", reason } });
 
-function notFoundText(found: Exclude<FoundReport, { kind: "found" }>): string {
+function notFoundText(
+  found: Exclude<FoundReport, { kind: "found" }>,
+  signal: AbortSignal | undefined,
+): string {
   if (found.kind === "ambiguous")
     return `The app crashed, but ${found.count} crash reports match the run, so none was saved.`;
+  if (signal?.aborted) return "Replay stopped waiting for the crash report.";
   const unreadable =
     found.unreadable === 0 ? "" : ` ${found.unreadable} of the app's reports couldn't be read.`;
   return `The app crashed, but no crash report was found.${unreadable}`;

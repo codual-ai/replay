@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** What a crash report says: the exception, the app's own top frames on the crashed thread, and when. */
-export const crashSummarySchema = z.object({
+const crashSummarySchema = z.object({
   exception: z.string(),
   frames: z.array(z.string()),
   time: z.string(),
