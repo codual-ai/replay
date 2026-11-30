@@ -1,8 +1,8 @@
 import { formatScreen, type ScreenElement } from "@codual/runner";
 import type { AppScreen } from "../app-screen.js";
-import type { CommandChannel } from "./command-channel.js";
 import { swipeOn, tapOn, wholeScreen } from "./gestures.js";
 import type { RecordCommand } from "./record-command.js";
+import type { RecorderQueue } from "./recorder-queue.js";
 import { riskyPhrase } from "./risky.js";
 import { MAX_RECORDED_STEPS, type Step, stepCount, type Target, unsavableReason } from "./step-file.js";
 import { holdersOf, resolveName, screenTitle, targetOf, targetText } from "./target.js";
@@ -17,30 +17,30 @@ export type RecordingEnd =
 const RECORD_TIMING: WaitTiming = { intervalMs: 250, limitMs: 5_000 };
 
 /**
- * Does each command from the channel on the app's screen and records the taps, typing and swipes that worked,
+ * Does each command from the queue on the app's screen and records the taps, typing and swipes that worked,
  * by what they acted on, until `done` or `signal` aborts. A command that fails is answered and not recorded.
  */
 export async function recordSteps(
   screen: AppScreen,
-  channel: CommandChannel,
+  queue: RecorderQueue,
   signal: AbortSignal,
   timing: WaitTiming = RECORD_TIMING,
 ): Promise<RecordingEnd> {
   const steps: Step[] = [];
   for (;;) {
-    const letter = await channel.receive(signal).catch(() => undefined);
-    if (letter === undefined) return { kind: "cut-short", steps, reason: reasonOf(signal.reason) };
-    const { command } = letter;
+    const queued = await queue.next(signal).catch(() => undefined);
+    if (queued === undefined) return { kind: "cut-short", steps, reason: reasonOf(signal.reason) };
+    const { command } = queued;
     if (command.kind === "done") {
-      letter.answer({ ok: true, text: `Recorded ${stepCount(steps.length)}.` });
+      queued.answer({ ok: true, text: `Recorded ${stepCount(steps.length)}.` });
       return { kind: "done", steps };
     }
     try {
       const done = await perform(screen, command, { timing, signal, stepCount: steps.length });
       if (done.step !== undefined) steps.push(done.step);
-      letter.answer({ ok: true, text: done.text });
+      queued.answer({ ok: true, text: done.text });
     } catch (error) {
-      letter.answer({ ok: false, error: reasonOf(error) });
+      queued.answer({ ok: false, error: reasonOf(error) });
       if (signal.aborted) return { kind: "cut-short", steps, reason: reasonOf(signal.reason) };
     }
   }
