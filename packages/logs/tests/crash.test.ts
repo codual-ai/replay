@@ -1,15 +1,22 @@
-import { utimes, writeFile } from "node:fs/promises";
+import { mkdir, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { type AppRun, appOutcome } from "../src/crash/app-outcome.js";
 import { MAX_REPORT_BYTES, readCrashReport } from "../src/crash/crash-report.js";
 import { crashSummary, type Symbolicate } from "../src/crash/crash-summary.js";
 import { findCrashReport, waitForCrashReport } from "../src/crash/find-crash-report.js";
 import { type CrashReport, outcomeLine } from "../src/run-outcome.js";
 import { FIXTURE_CRASH, placeReport } from "./helpers/crash-reports.js";
-import { tempFolder } from "./helpers/fake-tools.js";
+import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
 
 const APP_PATH = "/build/Shop.app";
 const noSymbols: Symbolicate = async () => undefined;
+const UDID = "SIM-1";
+const quitApp: AppRun = { ...FIXTURE_CRASH, udid: UDID, appPath: APP_PATH, ending: "exited" };
+const logShow = ["xcrun", "simctl", "spawn", UDID, "log", "show"];
+const segfaultLine = JSON.stringify({
+  eventMessage: `[app<com.example.shop>:4242] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:signal(2) code:SIGSEGV(11)>>.`,
+});
 
 async function reportsFolder(...reports: Parameters<typeof placeReport>[1][]) {
   const folder = await tempFolder();
@@ -110,6 +117,15 @@ describe("summing up a crash", () => {
     ]);
   });
 
+  it("cuts a long exception and time short, so the run's header stays readable", async () => {
+    const huge = "EXC_".repeat(5_000);
+    const file = await placeReport(await tempFolder(), "shop-crash", "Shop.ips", { captureTime: huge });
+    const { body } = await readCrashReport(file);
+    const summary = await crashSummary({ ...body, exception: { type: huge } }, APP_PATH, noSymbols);
+    expect(summary.exception).toBe(`${huge.slice(0, 300)}…`);
+    expect(summary.time).toBe(`${huge.slice(0, 100)}…`);
+  });
+
   it("counts only frames inside the app's own bundle, not one named like it", async () => {
     const { body } = await readCrashReport(await placeReport(await tempFolder(), "shop-crash", "Shop.ips"));
     expect((await crashSummary(body, "/build/MyShop.app", noSymbols)).frames).toEqual([]);
@@ -130,5 +146,44 @@ describe("summing up a crash", () => {
       "Crash not checked (the log can't be read).",
     );
     expect(outcomeLine(9, { kind: "stopped" })).toBeUndefined();
+  });
+});
+
+describe("deciding how the app's run ended", () => {
+  const notChecked = {
+    kind: "decided",
+    outcome: { kind: "unknown", reason: "Replay was stopped before checking for a crash" },
+  };
+
+  it("doesn't call a quit app exited when stopped before the crash check", async () => {
+    const stopped = AbortSignal.abort();
+    expect(await appOutcome(quitApp, { signal: stopped })).toEqual(notChecked);
+    expect(await appOutcome({ ...quitApp, ending: "stopped" }, { signal: stopped })).toEqual({
+      kind: "decided",
+      outcome: { kind: "stopped" },
+    });
+  });
+
+  it("doesn't call a quit app exited when stopped while reading the simulator's log", async () => {
+    await fakeTools([{ call: logShow, hangMs: 60_000 }]);
+    expect(await appOutcome(quitApp, { signal: AbortSignal.timeout(300) })).toEqual(notChecked);
+  });
+
+  it("says Replay stopped waiting when stopped while waiting for the crash report", async () => {
+    vi.stubEnv("HOME", await tempFolder());
+    await mkdir(path.join(process.env.HOME ?? "", "Library", "Logs", "DiagnosticReports"), {
+      recursive: true,
+    });
+    await fakeTools([{ call: logShow, stdout: `${segfaultLine}\n` }]);
+    const stop = new AbortController();
+    const outcome = await appOutcome(quitApp, { signal: stop.signal, onStatus: () => stop.abort() });
+    expect(outcome).toEqual({
+      kind: "decided",
+      outcome: {
+        kind: "crashed",
+        signal: "SIGSEGV",
+        report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
+      },
+    });
   });
 });

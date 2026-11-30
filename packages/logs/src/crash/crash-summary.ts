@@ -12,6 +12,9 @@ export type Symbolicate = (
 /** The summary keeps at most this many of the crashed thread's frames, each at most MAX_FRAME_LENGTH long. */
 const MAX_FRAMES = 3;
 const MAX_FRAME_LENGTH = 300;
+// The summary goes in the run's header, which has to stay small enough to read back.
+const MAX_EXCEPTION_LENGTH = 300;
+const MAX_TIME_LENGTH = 100;
 
 /** A frame in the app's own code: where it is in which of the app's binaries. */
 interface OwnFrame {
@@ -34,13 +37,14 @@ export async function crashSummary(
   const own = frames.flatMap((frame) => ownFrame(frame, body.usedImages, appPath)).slice(0, MAX_FRAMES);
   const names = await Promise.all(own.map((frame) => frameName(frame, symbolicate)));
   return {
-    exception: body.exception.type,
-    frames: names.map((name) =>
-      name.length > MAX_FRAME_LENGTH ? `${name.slice(0, MAX_FRAME_LENGTH)}…` : name,
-    ),
-    time: body.captureTime,
+    exception: cut(body.exception.type, MAX_EXCEPTION_LENGTH),
+    frames: names.map((name) => cut(name, MAX_FRAME_LENGTH)),
+    time: cut(body.captureTime, MAX_TIME_LENGTH),
   };
 }
+
+const cut = (text: string, maxLength: number) =>
+  text.length > maxLength ? `${text.slice(0, maxLength)}…` : text;
 
 /** The frame when its image lies inside the app's bundle, matched by the bundle's whole folder name. */
 function ownFrame(frame: ReportFrame, images: readonly ReportImage[], appPath: string): OwnFrame[] {
