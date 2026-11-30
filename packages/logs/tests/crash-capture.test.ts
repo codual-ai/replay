@@ -3,7 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { recordLaunch } from "../src/record.js";
-import { readRun } from "../src/runs.js";
+import { listRuns, readRun } from "../src/runs.js";
 import { parseTag } from "../src/tag.js";
 import { formatForAgent } from "../src/tool-replies.js";
 import { placeReport, processExited, reportTime } from "./helpers/crash-reports.js";
@@ -66,6 +66,28 @@ describe("capturing a crash", () => {
     expect(Number(exitQuery[exitQuery.indexOf("--start") + 1]?.slice(1))).toBeGreaterThanOrEqual(started);
   });
 
+  it("keeps the run readable when the crash report's exception is huge", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
+    const reports = await reportsFolder();
+    const huge = "EXC_".repeat(5_000);
+    let placed = Promise.resolve();
+    const run = await recordLaunch(folder, tag, {
+      onStatus: (text) => {
+        if (text !== WAITING) return;
+        placed = (async () => {
+          const file = path.join(reports, "Shop-huge.ips");
+          await placeReport(reports, "shop-crash", "Shop-huge.tmp", { captureTime: reportTime(Date.now()) });
+          const report = await readFile(path.join(reports, "Shop-huge.tmp"), "utf8");
+          await writeFile(file, report.replace('"type":"EXC_BAD_ACCESS"', `"type":"${huge}"`));
+        })();
+      },
+    });
+    await placed;
+    expect(run.outcome).toMatchObject({ kind: "crashed", report: { kind: "saved" } });
+    expect(await listRuns(folder)).toMatchObject([{ kind: "run", header: { outcome: run.outcome } }]);
+  });
+
   it("keeps the run when the crash reports can't be looked through", async () => {
     const { folder, replies } = await buildableApp();
     await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
@@ -78,7 +100,7 @@ describe("capturing a crash", () => {
     });
   });
 
-  it("says so plainly when the app crashed and no report was found", async () => {
+  it("says Replay stopped waiting when hurried while waiting for the crash report", async () => {
     const { folder, replies } = await buildableApp();
     await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
     await reportsFolder();
@@ -92,7 +114,7 @@ describe("capturing a crash", () => {
     expect(run.outcome).toEqual({
       kind: "crashed",
       signal: "SIGSEGV",
-      report: { kind: "not-found", reason: "The app crashed, but no crash report was found." },
+      report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
     });
   });
 
@@ -190,6 +212,9 @@ describe("capturing a crash", () => {
       },
     });
     expect(Date.now() - waitingSince).toBeLessThan(5_000);
-    expect(run.outcome).toMatchObject({ kind: "crashed", report: { kind: "not-found" } });
+    expect(run.outcome).toMatchObject({
+      kind: "crashed",
+      report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
+    });
   });
 });
