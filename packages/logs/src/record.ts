@@ -1,22 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
-import {
-  boot,
-  bootedSimulator,
-  build,
-  cacheDir,
-  findApp,
-  install,
-  lockSimulator,
-  ownSimulator,
-  SIMULATOR_NAME,
-  show,
-  terminate,
-} from "@codual/replay-runner";
+import { findApp, type Simulator, startTool, type ToolExit, type ToolProcess } from "@codual/runner";
 import { appOutputLine } from "./app-output.js";
+import { bootedSimulator } from "./booted-simulator.js";
 import type { LogLine } from "./lines.js";
+import { replayRunner } from "./replay-runner.js";
 import { type Run, saveRun } from "./runs.js";
 import { type Tag, tagPredicate } from "./tag.js";
-import { startTool, type ToolExit, type ToolProcess } from "./tool-process.js";
 import { unifiedLogLine } from "./unified-log.js";
 
 export interface RecordOptions {
@@ -44,31 +33,31 @@ const LOG_DRAIN_MS = 1_000;
  */
 export async function recordLaunch(folder: string, tag: Tag, options: RecordOptions = {}): Promise<Run> {
   const { signal, onStatus } = options;
-  const release = await lockSimulator(cacheDir());
+  const runner = replayRunner();
+  const simulator = await runner.openSimulator(signal);
   try {
-    const udid = await ownSimulator(signal);
     const app = await findApp(folder, signal);
     onStatus?.(`Building ${app.scheme}…`);
-    const built = await build(app, signal);
-    onStatus?.(`Launching it on ${SIMULATOR_NAME}…`);
-    await boot(udid, signal);
-    await show(udid, signal);
-    await install(udid, built, signal);
+    const built = await simulator.build(app, signal);
+    onStatus?.(`Launching it on ${runner.simulatorName}…`);
+    await simulator.boot(signal);
+    await simulator.show(signal);
+    await simulator.install(built, signal);
     const lines = collector(options);
-    const log = await startUnifiedLog(udid, tag, lines.add, signal);
+    const log = await startUnifiedLog(simulator.udid, tag, lines.add, signal);
     try {
-      await captureLaunch({ udid, bundleId: built.bundleId, tag, log, lines }, options);
+      await captureLaunch({ simulator, bundleId: built.bundleId, tag, log, lines }, options);
     } finally {
       await log.stop(options.hurry);
     }
     return await lines.save(folder, tag);
   } finally {
-    await release();
+    await simulator.release();
   }
 }
 
 interface Capture {
-  udid: string;
+  simulator: Simulator;
   bundleId: string;
   tag: Tag;
   log: ToolProcess;
@@ -77,12 +66,12 @@ interface Capture {
 
 /** Launches the app with its output captured, until it exits, the log stops or the capture ends; then quits it. */
 async function captureLaunch(
-  { udid, bundleId, tag, log, lines }: Capture,
+  { simulator, bundleId, tag, log, lines }: Capture,
   { signal, seconds, hurry, onStatus }: RecordOptions,
 ): Promise<void> {
   // simctl's first line names the app's process, so any output means the app did launch.
   let hasLaunched = false;
-  const launch = startTool("xcrun", launchArgs(udid, bundleId), (raw) => {
+  const launch = simulator.launch(bundleId, (raw) => {
     hasLaunched = true;
     lines.add(appOutputLine(raw, tag, Date.now()));
   });
@@ -102,7 +91,7 @@ async function captureLaunch(
   } finally {
     await launch.stop(hurry);
     // The app may well have quit already.
-    await terminate(udid, bundleId).catch(() => undefined);
+    await simulator.terminate(bundleId).catch(() => undefined);
   }
 }
 
@@ -174,16 +163,6 @@ export const unifiedLogArgs = (udid: string, tag: Tag) => [
   "debug",
   "--predicate",
   tagPredicate(tag),
-];
-
-// A pseudo-terminal makes the app's stdout line-buffered, so `print` lines arrive as they're printed.
-const launchArgs = (udid: string, bundleId: string) => [
-  "simctl",
-  "launch",
-  "--console-pty",
-  "--terminate-running-process",
-  udid,
-  bundleId,
 ];
 
 /** A signal that aborts when the user stops or, with `seconds`, when the time is up. */

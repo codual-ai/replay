@@ -6,10 +6,9 @@ holding `[TASK-123]`, saves them as a numbered run, and hands them to the agent 
 
 ## Layout
 
-- `packages/runner`: builds the app and runs it on Replay's own simulator. A copy of the parts of Constellation's
-  runner that Replay needs, until `@codual/runner` is published.
-- `packages/logs`: captures tagged lines from the app's output and the unified log, saves runs, adds and removes
-  debug logs (`src/debug-logs`), and the agent's tools over MCP.
+- `packages/logs`: builds the app and runs it on Replay's own simulator with `@codual/runner`, captures tagged
+  lines from the app's output and the unified log, saves runs, adds and removes debug logs (`src/debug-logs`), and
+  the agent's tools over MCP.
 - `apps/cli`: the `replay` command.
 
 ## Rules

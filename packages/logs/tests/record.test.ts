@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
 import path from "node:path";
-import { cacheDir } from "@codual/replay-runner";
 import { describe, expect, it } from "vitest";
 import { recordAttached, recordLaunch } from "../src/record.js";
 import { readRun } from "../src/runs.js";
@@ -17,7 +17,7 @@ import {
 
 const tag = parseTag("TASK-123");
 const LOCK_HELD = () =>
-  readFile(path.join(cacheDir(), "run.lock"), "utf8").then(
+  readFile(path.join(homedir(), "Library", "Caches", "codual-runner", "locks", "replay.lock"), "utf8").then(
     () => true,
     () => false,
   );

@@ -2,7 +2,7 @@ import { execFile } from "node:child_process";
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
-import { hasCode } from "@codual/replay-runner";
+import { hasCode } from "../has-code.js";
 import { languageOf } from "./languages.js";
 import { MARKER_TEXT } from "./marker.js";
 import { OFF_LIMITS } from "./project-file.js";

@@ -1,6 +1,6 @@
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { tryLock } from "@codual/replay-runner";
+import { tryLock } from "../file-lock.js";
 import { replayFolderInside } from "./project-file.js";
 
 const LOCK_NAME = "debug-logs.lock";

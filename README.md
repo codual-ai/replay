@@ -70,8 +70,8 @@ exec replay logs check
 
 ## Packages
 
-- `packages/runner`: builds your app and runs it on Replay's own simulator.
-- `packages/logs`: captures tagged lines, saves runs, and the agent's tools over MCP.
+- `packages/logs`: runs your app on Replay's own simulator with `@codual/runner`, captures tagged lines, saves runs,
+  and the agent's tools over MCP.
 - `apps/cli`: the `replay` command.
 
 ## License

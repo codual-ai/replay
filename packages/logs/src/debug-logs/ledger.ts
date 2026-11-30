@@ -1,7 +1,7 @@
 import { lstat, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { hasCode } from "@codual/replay-runner";
 import { z } from "zod";
+import { hasCode } from "../has-code.js";
 import { parseJson } from "../json.js";
 import { tagSchema } from "../tag.js";
 import { DEBUG_LOG_ID } from "./marker.js";

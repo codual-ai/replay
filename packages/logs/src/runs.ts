@@ -1,7 +1,7 @@
 import { mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { hasCode } from "@codual/replay-runner";
 import { z } from "zod";
+import { hasCode } from "./has-code.js";
 import { parseJson } from "./json.js";
 import { type LogLine, mergeByTime } from "./lines.js";
 import { type Tag, tagSchema } from "./tag.js";

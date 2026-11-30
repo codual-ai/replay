@@ -1,9 +1,9 @@
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { SIMULATOR_NAME } from "@codual/replay-runner";
 import { vi } from "vitest";
 import { type FakeReply, tempFolder } from "./fake-tools.js";
 
+export const SIMULATOR_NAME = "Codual Replay iPhone";
 export const OWN_UDID = "OWN-UDID";
 export const BUNDLE_ID = "com.example.shop";
 export const LOG_BANNER = 'Filtering the log data using "composedMessage CONTAINS "[TASK-123]""';
@@ -38,6 +38,8 @@ export async function buildableApp(): Promise<{ folder: string; replies: FakeRep
   const folder = await tempFolder();
   await mkdir(path.join(folder, "Shop.xcodeproj"));
   vi.stubEnv("REPLAY_CACHE_DIR", await tempFolder());
+  // The runner keeps its lock under the home folder; a home of the test's own keeps a real run's lock out of it.
+  vi.stubEnv("HOME", await tempFolder());
   const settings = [
     {
       buildSettings: {
@@ -49,7 +51,10 @@ export async function buildableApp(): Promise<{ folder: string; replies: FakeRep
     },
   ];
   const replies: FakeReply[] = [
-    listedDevices([{ udid: OWN_UDID, name: SIMULATOR_NAME, state: "Shutdown" }]),
+    listedDevices([
+      { udid: "USERS-UDID", name: "iPhone 16 Pro", state: "Booted" },
+      { udid: OWN_UDID, name: SIMULATOR_NAME, state: "Shutdown" },
+    ]),
     { call: ["xcodebuild", "-list"], stdout: JSON.stringify({ project: { schemes: ["Shop"] } }) },
     { call: ["xcodebuild", "-showBuildSettings"], stdout: JSON.stringify(settings) },
   ];

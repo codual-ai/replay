@@ -1,34 +1,24 @@
-// TODO: switch to @codual/runner once it is published. Copied from Constellation's runner; changes: the busy message names Replay,
-// `hasCode` is exported, a stale lock is reclaimed under a second lock, so a live run's lock is never moved, and `tryLock`
-// takes any lock file, for Replay's debug log list too.
 import { randomUUID } from "node:crypto";
 import { link, mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { hasCode } from "./has-code.js";
 
-const LOCK_FILE = "run.lock";
 const PID = /^\d+$/;
 const RECLAIM_SUFFIX = ".reclaim";
 const ABANDONED_RECLAIM_MS = 10_000;
-export const BUSY_MESSAGE = "Another Replay run is using the simulator. Let it finish, then try again.";
-
-/** Claims Replay's simulator for this process, or fails while another live run holds it. Returns the release. */
-export async function lockSimulator(folder: string): Promise<() => Promise<void>> {
-  const release = await tryLock(path.join(folder, LOCK_FILE));
-  if (release === undefined) throw new Error(BUSY_MESSAGE);
-  return release;
-}
 
 /** Takes the lock file unless a live process holds it, reclaiming one a dead process left. Returns the release. */
 export async function tryLock(lock: string): Promise<(() => Promise<void>) | undefined> {
   await mkdir(path.dirname(lock), { recursive: true });
   const release = () => rm(lock, { force: true });
-  if (await claim(lock)) return release;
+  const isClaimed = await claim(lock);
+  if (isClaimed) return release;
   const owner = await readOwner(lock);
   if (PID.test(owner) && isRunning(Number(owner))) return undefined;
   await removeStaleLock(lock, owner);
-  return (await claim(lock)) ? release : undefined;
+  const isReclaimed = await claim(lock);
+  return isReclaimed ? release : undefined;
 }
-
 /** Takes the lock if no one holds it. It appears with this process's id already in it, so no one reads it empty. */
 async function claim(lock: string): Promise<boolean> {
   const draft = `${lock}.${randomUUID()}`;
@@ -51,7 +41,8 @@ async function claim(lock: string): Promise<boolean> {
  */
 export async function removeStaleLock(lock: string, deadOwner: string): Promise<void> {
   const reclaiming = `${lock}${RECLAIM_SUFFIX}`;
-  if (!(await claim(reclaiming))) {
+  const isReclaiming = await claim(reclaiming);
+  if (!isReclaiming) {
     await removeIfAbandoned(reclaiming);
     return;
   }
@@ -78,9 +69,6 @@ async function readOwner(lock: string): Promise<string> {
     throw error;
   }
 }
-
-export const hasCode = (error: unknown, code: string) =>
-  error instanceof Error && "code" in error && error.code === code;
 
 function isRunning(pid: number): boolean {
   try {

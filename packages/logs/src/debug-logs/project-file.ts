@@ -1,6 +1,6 @@
 import { mkdir, realpath, stat } from "node:fs/promises";
 import path from "node:path";
-import { hasCode } from "@codual/replay-runner";
+import { hasCode } from "../has-code.js";
 
 /** Folders Replay never edits: version control, dependencies, build output and its own. */
 export const OFF_LIMITS: ReadonlySet<string> = new Set([
