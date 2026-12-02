@@ -1,7 +1,7 @@
 {
   "name": "@codual/replay-logs",
-  "version": "0.0.0",
-  "description": "Captures your app's tagged log lines on the simulator, saves them as runs and serves them over MCP.",
+  "version": "0.1.0",
+  "description": "Replay's library: records and replays steps in your iOS app on the simulator, captures its tagged log lines, and checks whether a launch crashed.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/codual-ai/replay.git",
@@ -13,12 +13,12 @@
   "types": "dist/index.d.ts",
   "exports": {
     ".": {
-      "source": "./src/index.ts",
+      "codual-replay-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
     "./crash": {
-      "source": "./src/crash/index.ts",
+      "codual-replay-source": "./src/crash/index.ts",
       "types": "./dist/crash/index.d.ts",
       "default": "./dist/crash/index.js"
     }
@@ -30,6 +30,9 @@
   ],
   "engines": {
     "node": ">=22.12"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "scripts": {
     "build": "node -e \"fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",

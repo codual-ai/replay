@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "outDir": "dist", "rootDir": ".", "customConditions": ["source"] },
+  "compilerOptions": { "outDir": "dist", "rootDir": ".", "customConditions": ["codual-replay-source"] },
   "include": ["src", "tests"]
 }

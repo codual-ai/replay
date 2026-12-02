@@ -1,4 +1,5 @@
 export { type CrashSummary, crashLine } from "../run-outcome.js";
+export { type CrashSummaryOptions, crashSummary } from "./crash-summary.js";
 export {
   type AppLaunch,
   type LaunchCrashReport,
@@ -7,4 +8,3 @@ export {
   launchOutcome,
 } from "./launch-outcome.js";
 export { redacted } from "./redacted.js";
-export { type CrashReportTextOptions, crashReportText } from "./report-text.js";

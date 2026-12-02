@@ -12,7 +12,9 @@ const logShow = ["xcrun", "simctl", "spawn", launch.udid, "log", "show"];
 const IMPORT = /\b(?:from|import)\s*\(?\s*"([^"]+)"/g;
 /** What the crash entry must never load: the recorder, the steps and the agent's tools. */
 const OFF_LIMITS = /^steps\/|^(record|tools)\.ts$/;
-const packageSchema = z.object({ exports: z.record(z.string(), z.object({ source: z.string() })) });
+/** The export condition that names an entry's source file. */
+const SOURCE = "codual-replay-source";
+const packageSchema = z.object({ exports: z.record(z.string(), z.object({ [SOURCE]: z.string() })) });
 
 const SEGFAULT = "domain:signal(2) code:SIGSEGV(11)";
 
@@ -147,7 +149,7 @@ describe("the crash entry", () => {
       JSON.parse(await readFile(path.join(PACKAGE, "package.json"), "utf8")),
     );
     const { files, packages } = await importsOf(
-      path.join(PACKAGE, manifest.exports["./crash"]?.source ?? ""),
+      path.join(PACKAGE, manifest.exports["./crash"]?.[SOURCE] ?? ""),
     );
     expect(files).toContain(path.join("crash", "launch-outcome.ts"));
     expect(files.filter((file) => OFF_LIMITS.test(file))).toEqual([]);

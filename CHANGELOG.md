@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+The `replay` command (`@codual/replay`), not published yet.
+
 ### Added
 
 - Password steps: Replay never types or saves a password. `password` (`start_sign_in` and `password_step` over MCP)
@@ -23,14 +25,23 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the code exactly as it was.
 - `replay compare <runA> <runB>` and the agent's `compare_runs`: what changed between two runs, lines paired by
   label rather than position, with `--markdown` for a pull request.
+
+## @codual/replay-logs 0.1.0
+
+The first release of Replay's library, published for Codual's other tools. Its API is early and may change.
+
+### Added
+
 - `@codual/replay-logs/crash`: `launchOutcome` tells another tool whether an app it launched on a simulator crashed,
   with the crash report's summary and text, and `crashLine` puts a summary in one line. It is the check Replay runs
   after its own launches, and loads none of the recorder, the steps or the MCP tools.
-- `crashReportText`, on the same entry: a launch's outcome as a short text for a coding agent, with the app's top
-  frames, why it died and its last printed lines, at most 4,000 characters, with home folders written as `~` and
-  the secrets you list as `[secret]`. `redacted` does that hiding for any other text.
-
-### Changed
-
-- `@codual/runner` 0.2.0: Replay uses the runner's sign-in checks, shared by Codual's tools, in place of its own
-  copy. Xcode no longer saves the terminal's environment when the runner's UI-test helper is built or run.
+- `crashSummary`, on the same entry: a launch's outcome as a short text for a person or a coding agent, with the
+  app's top frames, why it died and its last printed lines, at most 4,000 characters, with home folders written as
+  `~` and the secrets you list as `[secret]`. `redacted` does that hiding for any other text. The crash's facts, as
+  data, are the report's `summary`.
+- The main entry, which the `replay` command is built from: `recordLaunch` and `recordAttached` save tagged lines
+  as runs, `startRecording` and `replayLaunch` record steps and replay them, `compareRuns` says what changed between
+  two runs, `addDebugLog`, `listDebugLogs` and `removeDebugLogs` manage debug logs, and `registerTools` adds the
+  agent's tools to an MCP server.
+- Runs apps with `@codual/runner` 0.2.0 and uses its sign-in checks, shared by Codual's tools. Xcode doesn't save
+  the terminal's environment when the runner's UI-test helper is built or run.

@@ -471,7 +471,7 @@ describe("debug logs added by several processes at once", () => {
     const folder = await project({ "App.swift": lines });
     const flags = [
       "--experimental-strip-types",
-      "--conditions=source",
+      "--conditions=codual-replay-source",
       "--no-warnings",
       ADDER,
       folder,

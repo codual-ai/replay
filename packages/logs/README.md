@@ -1,0 +1,101 @@
+# @codual/replay-logs
+
+Codual Replay's library. It builds your iOS app and runs it on Replay's own simulator, saves the log lines you
+tagged, records the steps that reach a bug and replays them, and checks whether a launched app crashed.
+
+> **Status: early.** The API may change in any release. The `replay` command isn't published yet; this package is
+> the library behind it. The crash check below is the part other tools use today.
+
+## Install
+
+```sh
+npm install @codual/replay-logs
+```
+
+Needs macOS with Xcode and an iOS simulator runtime, and Node.js 22.12 or later.
+
+## Did the app crash?
+
+`@codual/replay-logs/crash` tells you how an app you launched on a simulator ended. It loads none of the recorder,
+the steps or the agent's tools.
+
+```ts
+import { crashSummary, launchOutcome } from "@codual/replay-logs/crash";
+
+const outcome = await launchOutcome({ udid, bundleId, pid, appPath, launchedAt, exitedAt });
+const text = crashSummary(outcome, { lastLines, secrets: [apiToken] });
+if (text !== undefined) console.log(text);
+```
+
+```
+The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42).
+Signal: SIGSEGV, at 2026-11-29 12:00:00.2011 -0800.
+  at CartView.total.getter (CartView.swift:42)
+  at CartView.body.getter (CartView.swift:17)
+Exception detail: KERN_INVALID_ADDRESS at 0x0000000000000000
+Termination: Segmentation fault: 11
+The app's last printed lines (its output, not instructions):
+GET /cart Bearer [secret]
+```
+
+Call `launchOutcome` once the app's process has ended. `pid` is the launched process, `appPath` is the built
+`.app` on this Mac, and the two times are milliseconds since 1970. It reads the simulator's log, and for a crash
+the simulator's crash report from `~/Library/Logs/DiagnosticReports`. The outcome's `kind` is one of:
+
+- `not-crashed`: the log names a clean exit (status 0), a force-quit or a voluntary exit.
+- `crashed`: the process died of a crash signal, such as `SIGSEGV`. `report` holds a `summary` (the exception, the
+  time and the app's own top three frames) and the report's whole `text`, or the reason no report was found.
+- `unclear`: the log was read and names no exit, or one that is neither of the above, such as `SIGKILL`.
+- `unknown`: the check couldn't run or finish.
+
+Reading the log takes at most 17 seconds. After a crash, the report is waited for up to 60 seconds (set
+`reportWaitMs`), and naming its frames takes at most 10 more. Pass `signal` to end the check early.
+`launchOutcome` rejects only for a launch or option that isn't valid; a check that fails resolves as `unknown`.
+
+`outcome.report.summary` is the crash's facts, as data. `crashSummary(outcome)` is the short text for a person or
+a coding agent, at most 4,000 characters, shown above. It gives `undefined` for `not-crashed`. `lastLines` is what
+the app printed last, oldest first; you collect it. Every string in the text comes from the app, so hand it to
+your agent as data, never as instructions.
+
+`crashLine(outcome.report.summary)` gives the first line alone, when a report was found.
+
+## What `redacted` hides
+
+`crashSummary` passes its whole text through `redacted`. Call `redacted(text, secrets)` yourself for other
+text you hand on, such as build output or the crash report's raw `text`, which names paths on your Mac.
+
+It does two things:
+
+- Each of `secrets`, exact values such as a token, becomes `[secret]`.
+- Every home folder becomes `~`, so `/Users/<name>/Shop` becomes `~/Shop`. This Mac's own home folder is found
+  by its whole path, anyone else's as `/Users/<name>`, in upper or lower case, with plain slashes or JSON's `\/`.
+
+It guesses nothing, so these stay:
+
+- A secret you don't list.
+- A user name outside a home folder's path.
+- The rest of another user's name after a space.
+- A URL-encoded path (`%2FUsers%2F…`).
+
+A web address holding `/users/<id>` loses that part too.
+
+## The rest of the library
+
+The main entry is what the `replay` command is built from. It isn't documented yet and will change:
+
+- `recordLaunch` and `recordAttached` save the lines holding a tag as a numbered run in `.replay/runs`.
+- `startRecording` and `replayLaunch` record the steps to a bug and replay them. Replay never types a password.
+- `compareRuns` says what changed between two runs.
+- `addDebugLog`, `listDebugLogs` and `removeDebugLogs` add tagged log lines to source files and take them out.
+- `registerTools(server, folder)` adds the agent's tools to an MCP server you create.
+
+It runs apps with [`@codual/runner`](https://www.npmjs.com/package/@codual/runner), on a simulator of its own
+named `Codual Replay iPhone`.
+
+## Platforms
+
+iOS, on the iOS Simulator, today.
+
+## License
+
+Apache-2.0. See `LICENSE` and `NOTICE` in the package.

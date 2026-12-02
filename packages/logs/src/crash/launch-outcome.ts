@@ -1,10 +1,10 @@
 import { asSentence, errorText, pathlessErrorText } from "../error-text.js";
 import type { CrashSummary } from "../run-outcome.js";
 import { atos } from "./atos.js";
-import { crashSummary } from "./crash-summary.js";
 import { diagnosticReportsFolder, type FoundReport, waitForCrashReport } from "./find-crash-report.js";
 import { checkOptions, validLaunch } from "./launch-input.js";
 import { type ProcessEnd, processEnd } from "./process-end.js";
+import { summaryOf } from "./report-summary.js";
 
 /** One launch of an app on a simulator, once its process has ended. */
 export interface AppLaunch {
@@ -20,8 +20,9 @@ export interface AppLaunch {
 }
 
 /**
- * A crash's report from the simulator, or why there is none. `text` is the whole `.ips` file as the simulator wrote
- * it, which names paths on this Mac.
+ * A crash's report from the simulator, or why there is none. `summary` is the crash's facts (the short text for a
+ * person or an agent is `crashSummary`), and `text` is the whole `.ips` file as the simulator wrote it, which names
+ * paths on this Mac.
  */
 export type LaunchCrashReport =
   | { kind: "found"; summary: CrashSummary; text: string }
@@ -101,7 +102,7 @@ async function crashReport(
     if (found.kind !== "found") return { kind: "not-found", reason: notFoundText(found, signal) };
     const symbolicate = (binary: string, loadAddress: number, address: number) =>
       atos(binary, loadAddress, address, signal);
-    const summary = await crashSummary(found.report.body, launch.appPath, symbolicate);
+    const summary = await summaryOf(found.report.body, launch.appPath, symbolicate);
     return { kind: "found", summary, text: found.report.text };
   } catch (error) {
     const reason = `The app crashed, but its crash report couldn't be looked for: ${pathlessErrorText(error)}`;

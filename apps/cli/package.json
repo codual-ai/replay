@@ -1,6 +1,7 @@
 {
   "name": "@codual/replay",
   "version": "0.0.0",
+  "private": true,
   "description": "The replay command: your app's tagged log lines, captured on the simulator and handed to your coding agent.",
   "repository": {
     "type": "git",

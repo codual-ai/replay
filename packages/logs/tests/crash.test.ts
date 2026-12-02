@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { type AppRun, appOutcome, savedOutcome } from "../src/crash/app-outcome.js";
 import { MAX_REPORT_BYTES, readCrashReport } from "../src/crash/crash-report.js";
-import { crashSummary, type Symbolicate } from "../src/crash/crash-summary.js";
 import { findCrashReport, waitForCrashReport } from "../src/crash/find-crash-report.js";
+import { type Symbolicate, summaryOf } from "../src/crash/report-summary.js";
 import { type CrashReport, outcomeLine } from "../src/run-outcome.js";
 import { FIXTURE_CRASH, logFixture, placeReport } from "./helpers/crash-reports.js";
 import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
@@ -90,7 +90,7 @@ describe("finding the crash's report", () => {
 describe("summing up a crash", () => {
   it("names the exception and the app's own top frames, with their source lines", async () => {
     const { body } = await readCrashReport(await placeReport(await tempFolder(), "shop-crash", "Shop.ips"));
-    expect(await crashSummary(body, APP_PATH, noSymbols)).toEqual({
+    expect(await summaryOf(body, APP_PATH, noSymbols)).toEqual({
       exception: "EXC_BAD_ACCESS",
       frames: [
         "CartView.total.getter (CartView.swift:42)",
@@ -109,10 +109,10 @@ describe("summing up a crash", () => {
       asked.push(call);
       return undefined;
     };
-    expect((await crashSummary(body, APP_PATH, symbolicate)).frames).toEqual(["Shop.debug.dylib + 177752"]);
+    expect((await summaryOf(body, APP_PATH, symbolicate)).frames).toEqual(["Shop.debug.dylib + 177752"]);
     expect(asked).toEqual([["/build/Shop.app/Shop.debug.dylib", 4324966400, 4324966400 + 177752]]);
     const named: Symbolicate = async () => "CartView.total.getter (CartView.swift:42)";
-    expect((await crashSummary(body, APP_PATH, named)).frames).toEqual([
+    expect((await summaryOf(body, APP_PATH, named)).frames).toEqual([
       "CartView.total.getter (CartView.swift:42)",
     ]);
   });
@@ -121,14 +121,14 @@ describe("summing up a crash", () => {
     const huge = "EXC_".repeat(5_000);
     const file = await placeReport(await tempFolder(), "shop-crash", "Shop.ips", { captureTime: huge });
     const { body } = await readCrashReport(file);
-    const summary = await crashSummary({ ...body, exception: { type: huge } }, APP_PATH, noSymbols);
+    const summary = await summaryOf({ ...body, exception: { type: huge } }, APP_PATH, noSymbols);
     expect(summary.exception).toBe(`${huge.slice(0, 300)}…`);
     expect(summary.time).toBe(`${huge.slice(0, 100)}…`);
   });
 
   it("counts only frames inside the app's own bundle, not one named like it", async () => {
     const { body } = await readCrashReport(await placeReport(await tempFolder(), "shop-crash", "Shop.ips"));
-    expect((await crashSummary(body, "/build/MyShop.app", noSymbols)).frames).toEqual([]);
+    expect((await summaryOf(body, "/build/MyShop.app", noSymbols)).frames).toEqual([]);
   });
 
   it("says where the app crashed, or that no report was found", () => {

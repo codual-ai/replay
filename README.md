@@ -2,7 +2,8 @@
 
 Your coding agent's debug loop for mobile apps: tagged logs from the running app, straight back to the agent.
 
-> **Status: early work in progress.** Nothing here is ready to install yet.
+> **Status: early work in progress.** Only the library, [`@codual/replay-logs`](packages/logs), is released to npm
+> (0.1.0); the `replay` command isn't yet.
 
 Tag the log lines for a task, such as `print("[TASK-123] cart total: \(total)")` or
 `logger.info("[TASK-123] paid")`. Replay builds your iOS app, launches it on Codual's own simulator and shows only
@@ -181,14 +182,15 @@ such as a `pid` that isn't a positive whole number, an exit before the launch or
 number; a failed check is `unknown`. An
 aborted `signal` ends the wait for a crash report as a crash with no report.
 
-### A crash report for a coding agent
+### A crash summary for a coding agent
 
-`crashReportText` turns the outcome into a short text an agent can act on, safe to hand on:
+`outcome.report.summary` is the crash's facts, as data. `crashSummary(outcome)` is the short text for a person or
+an agent, safe to hand on:
 
 ```ts
-import { crashReportText } from "@codual/replay-logs/crash";
+import { crashSummary } from "@codual/replay-logs/crash";
 
-const report = crashReportText(outcome, { lastLines, secrets: [apiToken] });
+const text = crashSummary(outcome, { lastLines, secrets: [apiToken] });
 ```
 
 ```
