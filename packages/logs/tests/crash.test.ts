@@ -178,6 +178,29 @@ describe("deciding how the app's run ended", () => {
     });
   });
 
+  it("says the crash is unknown, never that it didn't crash, for an exit it doesn't know", async () => {
+    const status = (inner: string) =>
+      JSON.stringify({
+        eventMessage: `[app<com.example.shop>:4242] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| ${inner}>>.`,
+      });
+    for (const [inner, reason] of [
+      ["domain:signal(2) code:SIGKILL(9)", "signal SIGKILL"],
+      ["domain:exit(1) code:1", "exit 1"],
+      ["domain:jetsam(7) code:memory(0x1)", "jetsam memory"],
+    ] as const) {
+      await fakeTools([{ call: logShow, stdout: `${status(inner)}\n` }]);
+      expect(await appOutcome(quitApp, {})).toEqual({
+        kind: "decided",
+        outcome: {
+          kind: "unknown",
+          reason: `the simulator's log names an exit Replay doesn't know: ${reason}`,
+        },
+      });
+    }
+    await fakeTools([{ call: logShow, stdout: `${status("domain:exit(1) code:0")}\n` }]);
+    expect(await appOutcome(quitApp, {})).toEqual({ kind: "decided", outcome: { kind: "exited" } });
+  });
+
   it("doesn't call a quit app exited when stopped while reading the simulator's log", async () => {
     await fakeTools([{ call: logShow, hangMs: 60_000 }]);
     expect(await appOutcome(quitApp, { signal: AbortSignal.timeout(300) })).toEqual(notChecked);
