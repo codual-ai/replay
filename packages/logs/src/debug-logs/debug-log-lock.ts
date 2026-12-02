@@ -14,7 +14,9 @@ export async function withDebugLogLock<T>(folder: string, work: () => Promise<T>
   let release = await tryLock(lock);
   while (release === undefined) {
     if (Date.now() > deadline)
-      throw new Error("Another Replay process is editing debug logs. Try again when it's done.");
+      throw new Error(
+        `Another Replay process is editing debug logs. Try again when it's done, or delete ${lock} if none is running.`,
+      );
     await delay(RETRY_MS);
     release = await tryLock(lock);
   }

@@ -22,6 +22,14 @@ describe("a lock file", () => {
     expect(await readFile(lock, "utf8")).toBe(String(process.pid));
   });
 
+  it("never removes a lock whose owner is still being written, so two claimers never both hold it", async () => {
+    const lock = path.join(await tempFolder(), "debug-logs.lock");
+    await writeFile(lock, "");
+    expect(await tryLock(lock)).toBeUndefined();
+    await writeFile(lock, NO_SUCH_PROCESS);
+    expect(await tryLock(lock)).toBeDefined();
+  });
+
   it("leaves alone a lock a live process took after the old one was found stale", async () => {
     const lock = path.join(await tempFolder(), "debug-logs.lock");
     await writeFile(lock, String(process.pid));
@@ -29,14 +37,15 @@ describe("a lock file", () => {
     expect(await readFile(lock, "utf8")).toBe(String(process.pid));
   });
 
-  it("waits while another process reclaims, and clears a reclaim lock left by one that died", async () => {
+  it("waits however long a live process reclaims, and takes over a reclaim lock left by one that died", async () => {
     const lock = path.join(await tempFolder(), "debug-logs.lock");
     await writeFile(lock, NO_SUCH_PROCESS);
-    await writeFile(`${lock}.reclaim`, NO_SUCH_PROCESS);
-    expect(await tryLock(lock)).toBeUndefined();
+    await writeFile(`${lock}.reclaim`, String(process.pid));
     const longAgo = new Date(Date.now() - 60_000);
     await utimes(`${lock}.reclaim`, longAgo, longAgo);
     expect(await tryLock(lock)).toBeUndefined();
+    expect(await readFile(`${lock}.reclaim`, "utf8")).toBe(String(process.pid));
+    await writeFile(`${lock}.reclaim`, NO_SUCH_PROCESS);
     expect(await tryLock(lock)).toBeDefined();
     expect(await readFile(lock, "utf8")).toBe(String(process.pid));
   });
