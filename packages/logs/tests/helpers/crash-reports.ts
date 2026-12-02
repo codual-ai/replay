@@ -37,3 +37,7 @@ export const processExited = (pid: number, status: string) =>
   JSON.stringify({
     eventMessage: `[app<com.example.shop>:${pid}] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| ${status}>>.`,
   });
+
+/** The simulator's log, as `log show --style ndjson` prints it, from a fixture. */
+export const logFixture = (fixture: "voluntary-exit") =>
+  readFile(path.join(FIXTURES, `${fixture}.ndjson`), "utf8");

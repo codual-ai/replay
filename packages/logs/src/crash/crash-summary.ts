@@ -34,7 +34,11 @@ export async function crashSummary(
   symbolicate: Symbolicate,
 ): Promise<CrashSummary> {
   const frames = body.threads[body.faultingThread]?.frames ?? [];
-  const own = frames.flatMap((frame) => ownFrame(frame, body.usedImages, appPath)).slice(0, MAX_FRAMES);
+  const own: OwnFrame[] = [];
+  for (const frame of frames) {
+    if (own.length === MAX_FRAMES) break;
+    own.push(...ownFrame(frame, body.usedImages, appPath));
+  }
   const names = await Promise.all(own.map((frame) => frameName(frame, symbolicate)));
   return {
     exception: cut(body.exception.type, MAX_EXCEPTION_LENGTH),

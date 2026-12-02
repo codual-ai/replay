@@ -117,6 +117,8 @@ function crashWords({ id, outcome }: RunHeader): string {
       return `no crash recorded in run ${id}`;
     case "unknown":
       return `crash not checked in run ${id} (${outcome.reason})`;
+    case "unclear":
+      return `couldn't tell whether run ${id} crashed (${outcome.reason})`;
     case "crashed":
       return `crashed in run ${id}`;
     // Saved only once the simulator's log confirmed a normal exit.
