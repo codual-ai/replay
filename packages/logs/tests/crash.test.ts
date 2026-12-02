@@ -1,7 +1,7 @@
 import { mkdir, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { type AppRun, appOutcome } from "../src/crash/app-outcome.js";
+import { type AppRun, appOutcome, savedOutcome } from "../src/crash/app-outcome.js";
 import { MAX_REPORT_BYTES, readCrashReport } from "../src/crash/crash-report.js";
 import { crashSummary, type Symbolicate } from "../src/crash/crash-summary.js";
 import { findCrashReport, waitForCrashReport } from "../src/crash/find-crash-report.js";
@@ -222,5 +222,27 @@ describe("deciding how the app's run ended", () => {
         report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
       },
     });
+  });
+
+  it("names no folder when the crash report can't be looked for or saved", async () => {
+    const home = await tempFolder();
+    vi.stubEnv("HOME", home);
+    await mkdir(path.join(home, "Library", "Logs"), { recursive: true });
+    await writeFile(path.join(home, "Library", "Logs", "DiagnosticReports"), "not a folder");
+    await fakeTools([{ call: logShow, stdout: `${segfaultLine}\n` }]);
+    const lookFailed =
+      "The app crashed, but Replay couldn't look for its crash report: a file system error (ENOTDIR)";
+    expect(await appOutcome(quitApp, {})).toEqual({
+      kind: "decided",
+      outcome: { kind: "crashed", signal: "SIGSEGV", report: { kind: "not-found", reason: lookFailed } },
+    });
+    const project = await tempFolder();
+    await mkdir(path.join(project, ".replay"));
+    await writeFile(path.join(project, ".replay", "runs"), "not a folder");
+    const exited = { kind: "decided", outcome: { kind: "exited" } } as const;
+    const { notes } = await savedOutcome(project, 9, exited);
+    expect(notes).toEqual([
+      expect.stringMatching(/^Couldn't save the crash report: a file system error \(E\w+\)$/),
+    ]);
   });
 });

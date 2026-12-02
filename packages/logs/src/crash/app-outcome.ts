@@ -1,7 +1,7 @@
 import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
-import { errorText } from "../error-text.js";
+import { errorText, pathlessErrorText } from "../error-text.js";
 import { CRASH_REPORT_NAME, type CrashSummary, type RunOutcome } from "../run-outcome.js";
 import { atos } from "./atos.js";
 import { crashSummary } from "./crash-summary.js";
@@ -76,7 +76,7 @@ export async function appOutcome(
   } catch (error) {
     return notFound(
       end.signal,
-      `The app crashed, but Replay couldn't look for its crash report: ${errorText(error)}`,
+      `The app crashed, but Replay couldn't look for its crash report: ${pathlessErrorText(error)}`,
     );
   }
 }
@@ -89,7 +89,7 @@ export async function savedOutcome(folder: string, id: number, found: AppOutcome
   try {
     await saveCrashReport(folder, id, found.kind === "report-found" ? found.text : undefined);
   } catch (error) {
-    const reason = `Couldn't save the crash report: ${errorText(error)}`;
+    const reason = `Couldn't save the crash report: ${pathlessErrorText(error)}`;
     if (found.kind === "decided") return { outcome: found.outcome, notes: [reason] };
     const report = { kind: "not-saved", summary: found.summary, reason } as const;
     return { outcome: { kind: "crashed", signal: found.signal, report }, notes: [reason] };
