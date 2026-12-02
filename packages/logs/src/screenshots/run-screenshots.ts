@@ -40,15 +40,17 @@ export function runScreenshots(
   const ownSignal = hurry === undefined ? stopped.signal : AbortSignal.any([hurry, stopped.signal]);
   // The runner captures through one file per process, so two screenshots at once would clash.
   let queue: Promise<unknown> = Promise.resolve();
-  const screenshot = (file: string, signal?: AbortSignal) => {
+  const inTurn = (file: string, signal?: AbortSignal) => {
     const next = queue.then(() => simulator.screenshot(file, signal));
     queue = next.catch(() => undefined);
     return next;
   };
+  let pauses = 0;
   const taken = new Map<Moment, Promise<Buffer | undefined>>();
+  // A moment that comes while paused is skipped: the first log's is taken at the next log after.
   const take = (moment: Moment) => {
-    if (taken.has(moment) || ownSignal.aborted) return;
-    const taking = capture(screenshot, ownSignal).catch((error: unknown) => {
+    if (taken.has(moment) || ownSignal.aborted || pauses > 0) return;
+    const taking = capture(inTurn, ownSignal).catch((error: unknown) => {
       if (!ownSignal.aborted)
         onStatus?.(`Couldn't take the screenshot at ${MOMENT_TEXT[moment]}: ${errorText(error)}`);
       return undefined;
@@ -57,13 +59,29 @@ export function runScreenshots(
   };
   return {
     /** Takes any screenshot of the run, such as a failed step's, one at a time with the run's own. */
-    screenshot,
+    screenshot: (file: string, signal?: AbortSignal) =>
+      pauses > 0
+        ? Promise.reject(new Error("no screenshots are taken while you sign in."))
+        : inTurn(file, signal),
     /** Takes the first-log screenshot the first time it's called. */
     tagLogged: () => take("first-log"),
     /** Takes the end screenshot, then waits for every screenshot to be done. */
     takeEnd: async () => {
       take("end");
       await Promise.all(taken.values());
+    },
+    /**
+     * Takes no screenshots, once those being taken are done, until the returned `resume` is called: a password may
+     * show while the person signs in. Never resumed, as when the run stops meanwhile, it takes no end screenshot.
+     */
+    pause: async (): Promise<() => void> => {
+      pauses++;
+      await Promise.all([queue, ...taken.values()]);
+      let isPaused = true;
+      return () => {
+        if (isPaused) pauses--;
+        isPaused = false;
+      };
     },
     /** Stops any screenshot being taken, and takes no more, as the app quits; waits for them to clean up. */
     stop: async () => {

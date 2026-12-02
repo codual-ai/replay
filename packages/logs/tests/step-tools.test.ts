@@ -5,7 +5,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { type FakeReply, fakeTools } from "./helpers/fake-tools.js";
 import { callText, connect } from "./helpers/mcp.js";
-import { app, button, helperElement } from "./helpers/screens.js";
+import { app, button, element, helperElement } from "./helpers/screens.js";
 import { buildableApp, logStream, OWN_UDID } from "./helpers/simulator.js";
 
 const tablesScreen = app([button(["Create a table"], "action-create-a-table", [22, 231, 349, 71])]);
@@ -79,6 +79,28 @@ describe("recording and replaying steps over MCP", { timeout: 30_000 }, () => {
       ["helper", "tap", "196.5", "691"],
     ]);
     expect(await lockHeld()).toBe(false);
+  });
+
+  it("records a password step without typing, and stops a replay there, since no one can type it", async () => {
+    const field = element("secureTextField", { label: "Password", id: "password" }, [22, 300, 349, 44]);
+    const { folder, helperCalls } = await appWithHelper([app([field])]);
+    const client = await connect(folder);
+    await callText(client, "start_recording", { tag: "TASK-123", name: "deck" });
+    await callText(client, "tap", { name: "password" });
+    expect(await callText(client, "type_text", { text: "hunter2-value" })).toMatchObject({ isError: true });
+    expect(await callText(client, "start_sign_in", {})).toMatchObject({ isError: false });
+    expect(await callText(client, "password_step", {})).toMatchObject({ isError: false });
+    await callText(client, "stop_recording", {});
+    const saved = await readFile(path.join(folder, ".replay", "steps", "deck.json"), "utf8");
+    expect(JSON.parse(saved).steps[1]).toEqual({ action: "password" });
+    expect(saved).not.toContain("hunter2-value");
+
+    const replayed = await callText(client, "run_and_collect", { tag: "TASK-123", steps: "deck" });
+    expect(replayed).toMatchObject({
+      isError: true,
+      text: expect.stringContaining("Step 2: this step needs you to sign in"),
+    });
+    expect((await helperCalls()).filter((call) => call[1] === "type")).toEqual([]);
   });
 
   it("fails a replay at a risky element recorded without --confirm, and taps nothing", async () => {

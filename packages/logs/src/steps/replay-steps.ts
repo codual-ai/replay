@@ -2,6 +2,7 @@ import type { ScreenElement } from "@codual/runner";
 import type { AppScreen } from "../app-screen.js";
 import { errorText } from "../error-text.js";
 import { swipeOn, tapOn, wholeScreen } from "./gestures.js";
+import { mayTypeText, SIGN_IN_PROMPT, shownText } from "./password.js";
 import { riskyPhrase } from "./risky.js";
 import { type Step, stepCount, type Target } from "./step-file.js";
 import { holdersOf, resolveTarget, targetText } from "./target.js";
@@ -28,7 +29,12 @@ export interface ReplayOptions {
   signal?: AbortSignal | undefined;
   onStatus?: ((text: string) => void) | undefined;
   timing?: WaitTiming;
+  /** Asks the person to sign in on the simulator, resolving once they say they have; none when no one can. */
+  waitForSignIn?: SignInWait | undefined;
 }
+
+/** Asks the question and resolves once the person answers; rejects once `signal` aborts, such as when the app exits. */
+export type SignInWait = (question: string, signal: AbortSignal | undefined) => Promise<void>;
 
 /**
  * Does each step on the app's screen in turn, once its element is there and still. A step whose element is missing,
@@ -42,8 +48,9 @@ export async function replaySteps(
 ): Promise<StepsOutcome> {
   for (const [index, step] of steps.entries()) {
     const number = index + 1;
-    options.onStatus?.(`Step ${number}: ${stepText(step)}`);
-    const reason = await doStep(screen, step, options).catch((error: unknown) =>
+    const previous = steps[index - 1];
+    options.onStatus?.(`Step ${number}: ${stepText(step, previous)}`);
+    const reason = await doStep(screen, step, { number, previous }, options).catch((error: unknown) =>
       // A stop aborts the step's wait; the stop's own reason, such as the app exiting, says why.
       errorText(options.signal?.aborted ? options.signal.reason : error),
     );
@@ -72,15 +79,32 @@ export function outcomeText(outcome: StepsOutcome): string {
 }
 
 /** What the step does, as the person waiting reads it. */
-function stepText(step: Step): string {
-  if (step.action === "type") return `type ${JSON.stringify(step.text)}`;
+function stepText(step: Step, previous: Step | undefined): string {
+  if (step.action === "type") return `type ${shownText(previous, step.text)}`;
+  if (step.action === "password") return "wait for you to sign in";
   if (step.action === "tap") return `tap ${targetText(step.target)}`;
   return `swipe ${step.direction}${step.target === undefined ? "" : ` on ${targetText(step.target)}`}`;
 }
 
+/** Where a step stands in the replay: its number from 1, and the step before it. */
+interface StepPlace {
+  number: number;
+  previous: Step | undefined;
+}
+
 /** Does the step; returns why it can't be done, or undefined once it is. */
-async function doStep(screen: AppScreen, step: Step, options: ReplayOptions): Promise<string | undefined> {
-  const { signal, timing = STEP_TIMING } = options;
+async function doStep(
+  screen: AppScreen,
+  step: Step,
+  { number, previous }: StepPlace,
+  options: ReplayOptions,
+): Promise<string | undefined> {
+  const { signal, timing = STEP_TIMING, waitForSignIn } = options;
+  if (step.action === "password") {
+    if (waitForSignIn === undefined) return NO_ONE_TO_TYPE_PASSWORD;
+    await waitForSignIn(`Step ${number}: ${SIGN_IN_PROMPT}`, signal);
+    return undefined;
+  }
   if (step.action === "tap")
     return actOn(screen, step.target, step, (element) => tapOn(screen, element), options);
   if (step.action === "swipe" && step.target !== undefined) {
@@ -89,8 +113,11 @@ async function doStep(screen: AppScreen, step: Step, options: ReplayOptions): Pr
   }
   if (!(await waitForStillScreen(screen, timing, signal)))
     return `the screen was still changing after ${timing.limitMs / 1000} s, so Replay didn't ${step.action}.`;
-  if (step.action === "type") await screen.typeText(step.text);
-  else await swipeOn(screen, wholeScreen(await screen.describeScreen()), step.direction);
+  const elements = await screen.describeScreen();
+  if (step.action === "swipe") await swipeOn(screen, wholeScreen(elements), step.direction);
+  // A recording never saves text where a password goes; a steps file edited by hand doesn't get it typed either.
+  else if (!mayTypeText(elements, previous, step.text)) return SAVED_PASSWORD_TEXT;
+  else await screen.typeText(step.text);
   return undefined;
 }
 
@@ -113,6 +140,11 @@ async function actOn(
   await act(wait.element);
   return undefined;
 }
+
+const SAVED_PASSWORD_TEXT =
+  "this step types saved text where a password field is, and Replay never types passwords; record it again with a password step.";
+const NO_ONE_TO_TYPE_PASSWORD =
+  "this step needs you to sign in, and Replay never types passwords. Replay these steps with replay run in a terminal to sign in yourself, or start the app already signed in.";
 
 function riskReason(target: Target, phrase: string | undefined, isConfirmed: boolean): string | undefined {
   if (phrase === undefined || isConfirmed) return undefined;

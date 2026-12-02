@@ -150,6 +150,7 @@ async function driveWithHelper<T>(
   const app = {
     screen: helper,
     screenshot: (file: string) => screenshots.screenshot(file, signal),
+    pauseScreenshots: screenshots.pause,
     note: lines.note,
   };
   let result: T;

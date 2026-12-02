@@ -54,11 +54,30 @@ done
 `swipe <up|down|left|right> [name]` swipes on an element or the whole screen; `screen` shows what's on screen. The
 commands go through Replay rather than your fingers on the simulator, so each one is saved by what it acted on,
 not where. Your coding agent does the same over MCP: `start_recording(tag, name)`, then `tap(name, confirm?)`,
-`type_text(text)`, `swipe(direction, name?, confirm?)` and `describe_screen()`, then `stop_recording()`.
+`type_text(text)`, `start_sign_in()` and `password_step()`, `swipe(direction, name?, confirm?)` and
+`describe_screen()`, then `stop_recording()`.
 
 The steps are saved as `.replay/steps/deck-bug.json`, a short file to commit with the bug: each tap names the
 element's role, label and id, and the title of the screen it was on, never a position. Typed text is saved as
-written, so don't type passwords while recording.
+written, so Replay never types into a password field.
+
+### Signing in
+
+Replay never types, saves or sees a password. When the bug needs the sign-in, send `password` while recording
+(`start_sign_in()` over MCP), then sign in on the simulator yourself: the password, submit, and any code it asks for.
+Press Enter once you're past sign-in (`password_step()` over MCP). The steps save only that you signed in there, so
+the next step is whatever comes after sign-in. No screenshot is taken meanwhile, and nothing else can be sent. On
+replay, `replay run` pauses at that step, again with no screenshots, until you sign in and press Enter:
+
+```text
+Step 2: Sign in on the simulator yourself: the password, submit, and any code it asks for. Then press Enter here to continue.
+```
+
+Without a terminal to ask in, such as `run_and_collect`, the replay stops at that step instead, so start the app
+already signed in for those: Replay installs over the app, so a session you signed into on its simulator stays. Use
+a test account. Replay knows a password field by its type, a secure text field, so it can't tell a password field
+shown as plain text (after "show password"), a PIN pad made of buttons, or a field drawn by the app itself: sign in
+with `password` there too, rather than tapping or typing it.
 
 `replay run TASK-123 --steps deck-bug`, or `run_and_collect(tag, steps)`, launches the app on Replay's own
 simulator and does each step once its element is on screen and the screen has stopped changing, waiting up to 15 s.

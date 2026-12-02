@@ -7,6 +7,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Password steps: Replay never types or saves a password. `password` (`start_sign_in` and `password_step` over MCP)
+  marks where the person signs in on the simulator themselves; `replay run` pauses there, with no screenshots, until
+  they press Enter, and a replay with no terminal stops there.
 - `replay logs <tag> [folder]`: builds and launches the iOS app on Replay's own simulator, shows the lines holding
   `[tag]` from `print()` and the unified log as they come, and saves them in time order as a numbered run in
   `.replay/runs`.

@@ -1,5 +1,6 @@
 import { mkdir, readdir, readFile, truncate, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
 import { recordAttached, recordLaunch } from "../src/record.js";
 import { LABEL_HEIGHT, PADDING, shrinkToWidth, sideBySide } from "../src/screenshots/layout.js";
@@ -213,6 +214,28 @@ describe("a run's screenshots", () => {
     screenshots.tagLogged();
     await screenshots.stop();
     expect(taken).toBe(1);
+  });
+
+  it("pauses once the screenshot being taken is done, takes none while paused, and takes the next after", async () => {
+    const events: string[] = [];
+    const simulator = {
+      screenshot: async (file: string) => {
+        events.push("shot started");
+        await delay(20);
+        await writeFile(file, encodePng(blankImage(2, 2, [0, 0, 0])));
+        events.push("shot done");
+      },
+    };
+    const screenshots = runScreenshots(simulator, {});
+    screenshots.tagLogged();
+    const resume = await screenshots.pause();
+    events.push("paused");
+    await expect(screenshots.screenshot("failed-step.png")).rejects.toThrow("sign in");
+    await screenshots.takeEnd();
+    expect(events).toEqual(["shot started", "shot done", "paused"]);
+    resume();
+    await screenshots.screenshot(path.join(await tempFolder(), "after.png"));
+    expect(events.filter((event) => event === "shot done")).toHaveLength(2);
   });
 
   it("takes no end screenshot once the app has quit, as it would show the home screen", async () => {

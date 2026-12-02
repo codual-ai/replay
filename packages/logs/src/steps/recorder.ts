@@ -1,7 +1,8 @@
 import { formatScreen, type ScreenElement } from "@codual/runner";
-import type { AppScreen } from "../app-screen.js";
+import type { AppScreen, DrivenApp } from "../app-screen.js";
 import { errorText } from "../error-text.js";
 import { swipeOn, tapOn, wholeScreen } from "./gestures.js";
+import { mayTypeText, PASSWORD_FIELD_REFUSAL } from "./password.js";
 import type { RecordCommand } from "./record-command.js";
 import type { RecorderQueue } from "./recorder-queue.js";
 import { riskyPhrase } from "./risky.js";
@@ -19,15 +20,18 @@ const RECORD_TIMING: WaitTiming = { intervalMs: 250, limitMs: 5_000 };
 
 /**
  * Does each command from the queue on the app's screen and records the taps, typing and swipes that worked,
- * by what they acted on, until `done` or `signal` aborts. A command that fails is answered and not recorded.
+ * by what they acted on, until `done` or `signal` aborts. A command that fails is answered and not recorded. While
+ * the person signs in, from `sign-in` to `password`, nothing else is done and no screenshot is taken; a recording
+ * that ends meanwhile takes no more.
  */
 export async function recordSteps(
-  screen: AppScreen,
+  { screen, pauseScreenshots }: Pick<DrivenApp, "screen" | "pauseScreenshots">,
   queue: RecorderQueue,
   signal: AbortSignal,
   timing: WaitTiming = RECORD_TIMING,
 ): Promise<RecordingEnd> {
   const steps: Step[] = [];
+  let resumeScreenshots: (() => void) | undefined;
   for (;;) {
     const queued = await queue.next(signal).catch(() => undefined);
     if (queued === undefined) return { kind: "cut-short", steps, reason: errorText(signal.reason) };
@@ -37,8 +41,24 @@ export async function recordSteps(
       return { kind: "done", steps };
     }
     try {
-      const done = await perform(screen, command, { timing, signal, stepCount: steps.length });
+      const isSigningIn = resumeScreenshots !== undefined;
+      if (isSigningIn !== (command.kind === "password")) throw new Error(signInOrder(isSigningIn));
+      if (command.kind === "sign-in") {
+        resumeScreenshots = await pauseScreenshots();
+        queued.answer({ ok: true, text: SIGNING_IN });
+        continue;
+      }
+      const done = await perform(screen, command, {
+        timing,
+        signal,
+        stepCount: steps.length,
+        previous: steps.at(-1),
+      });
       if (done.step !== undefined) steps.push(done.step);
+      if (command.kind === "password") {
+        resumeScreenshots?.();
+        resumeScreenshots = undefined;
+      }
       queued.answer({ ok: true, text: done.text });
     } catch (error) {
       queued.answer({ ok: false, error: errorText(error) });
@@ -47,10 +67,18 @@ export async function recordSteps(
   }
 }
 
+const SIGNING_IN =
+  "Ask the person to sign in on the simulator themselves: the password, submit, and any code it asks for. Send password once they're past sign-in; until then nothing else is done and no screenshot is taken.";
+
+/** Why a command can't come now: only `password` ends signing in, and it comes only after `sign-in`. */
+const signInOrder = (isSigningIn: boolean) =>
+  isSigningIn ? "Finish signing in on the simulator first." : "Start signing in first.";
+
 interface Context {
   timing: WaitTiming;
   signal: AbortSignal;
   stepCount: number;
+  previous: Step | undefined;
 }
 
 type Performed = { text: string; step: Step | undefined };
@@ -64,7 +92,7 @@ interface Planned {
 
 async function perform(
   screen: AppScreen,
-  command: Exclude<RecordCommand, { kind: "done" }>,
+  command: Exclude<RecordCommand, { kind: "done" | "sign-in" }>,
   context: Context,
 ): Promise<Performed> {
   if (command.kind === "screen") {
@@ -83,22 +111,32 @@ async function perform(
 
 function plan(
   screen: AppScreen,
-  command: Exclude<RecordCommand, { kind: "done" | "screen" }>,
+  command: Exclude<RecordCommand, { kind: "done" | "sign-in" | "screen" }>,
   context: Context,
 ): Promise<Planned> {
   if (command.kind === "type") return planTyping(screen, command.text, context);
+  if (command.kind === "password") return Promise.resolve(PASSWORD_STEP);
   if (command.kind === "tap") return planTap(screen, command, context);
   return planSwipe(screen, command, context);
 }
 
 async function planTyping(screen: AppScreen, text: string, context: Context): Promise<Planned> {
   await waitForStill(screen, context, "nothing was typed");
+  if (!mayTypeText(await screen.describeScreen(), context.previous, text))
+    throw new Error(PASSWORD_FIELD_REFUSAL);
   return {
     step: { action: "type", text },
     act: () => screen.typeText(text),
     text: `typed ${JSON.stringify(text)}`,
   };
 }
+
+/** The person signed in on the simulator themselves; the step only marks where, for replays to wait. */
+const PASSWORD_STEP: Planned = {
+  step: { action: "password" },
+  act: async () => undefined,
+  text: "recorded a password step; each replay pauses here for you to sign in",
+};
 
 async function planTap(
   screen: AppScreen,

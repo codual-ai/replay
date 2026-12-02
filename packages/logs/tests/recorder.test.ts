@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { recordSteps } from "../src/steps/recorder.js";
 import { recorderQueue } from "../src/steps/recorder-queue.js";
-import { fakeScreen, QUICK } from "./helpers/fake-screen.js";
+import { fakeScreen, QUICK, recordedApp } from "./helpers/fake-screen.js";
 import { app, button, element } from "./helpers/screens.js";
 
 const createTable = button(["Create a table", "You get a code to pass around."], "action-create-a-table");
@@ -11,7 +11,7 @@ function recording(screens: Parameters<typeof fakeScreen>[0]) {
   const { screen, actions } = fakeScreen(screens);
   const queue = recorderQueue();
   const stop = new AbortController();
-  const ended = recordSteps(screen, queue, stop.signal, QUICK);
+  const ended = recordSteps(recordedApp(screen), queue, stop.signal, QUICK);
   return { queue, actions, stop, ended };
 }
 
@@ -73,7 +73,7 @@ describe("recording steps", () => {
     const { screen, actions } = fakeScreen([]);
     screen.describeScreen = async () => [app([element("text", { label: String(reading++) })])];
     const queue = recorderQueue();
-    void recordSteps(screen, queue, new AbortController().signal, QUICK);
+    void recordSteps(recordedApp(screen), queue, new AbortController().signal, QUICK);
     expect(await queue.send({ kind: "type", text: "Friday" })).toEqual({
       ok: false,
       error: "The screen kept changing, so nothing was typed; try again.",

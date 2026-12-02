@@ -37,7 +37,8 @@ describe("a line typed while recording", () => {
     });
   });
 
-  it("reads typing, swipes, screen and done", () => {
+  it("reads typing, password steps, swipes, screen and done", () => {
+    expect(parseRecordLine("password")).toEqual({ ok: true, command: { kind: "sign-in" } });
     expect(parseRecordLine("type  hello world")).toMatchObject({
       command: { kind: "type", text: "hello world" },
     });

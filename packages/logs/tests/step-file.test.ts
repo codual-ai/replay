@@ -29,6 +29,7 @@ describe("a steps file", () => {
   it("refuses positions, unknown fields, a target with no name and another version, saying where", async () => {
     const cases: [unknown, string][] = [
       [{ version: 1, steps: [{ action: "tap", x: 10, y: 20 }] }, "steps.0.target"],
+      [{ version: 1, steps: [{ action: "password", text: "hunter2" }] }, "steps.0"],
       [{ version: 1, steps: [{ ...tap, target: { ...tap.target, x: 10 } }] }, "steps.0.target"],
       [
         { version: 1, steps: [{ action: "tap", target: { role: "button" } }] },

@@ -8,6 +8,8 @@ export interface DrivenApp {
   screen: AppScreen;
   /** Writes a PNG of the screen to `file`, once it has settled. */
   screenshot(file: string): Promise<void>;
+  /** Takes no screenshot of the run, once those being taken are done, until the returned `resume` is called. */
+  pauseScreenshots(): Promise<() => void>;
   /** Adds a note to the run being captured. */
   note(text: string): void;
 }

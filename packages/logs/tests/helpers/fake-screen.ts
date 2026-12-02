@@ -43,3 +43,6 @@ export function fakeScreen(
 
 /** Short waits, so a test of a time limit takes a moment. */
 export const QUICK = { intervalMs: 5, limitMs: 150 };
+
+/** The fake screen as recording drives it, with screenshots it never takes. */
+export const recordedApp = (screen: AppScreen) => ({ screen, pauseScreenshots: async () => () => undefined });

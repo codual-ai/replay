@@ -4,6 +4,9 @@ import type { Direction } from "./step-file.js";
 export type RecordCommand =
   | { kind: "tap"; name: string; confirm: boolean }
   | { kind: "type"; text: string }
+  /** The person starts signing in on the simulator themselves, with no screenshots, until `password` records it. */
+  | { kind: "sign-in" }
+  | { kind: "password" }
   | { kind: "swipe"; direction: Direction; name: string | undefined; confirm: boolean }
   | { kind: "screen" }
   | { kind: "done" };

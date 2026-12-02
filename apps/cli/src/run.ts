@@ -1,5 +1,6 @@
 import path from "node:path";
 import { createInterface } from "node:readline";
+import { createInterface as createQuestions } from "node:readline/promises";
 import { parseArgs } from "node:util";
 import {
   displayLine,
@@ -9,6 +10,7 @@ import {
   type RecordedRun,
   type Reply,
   replayLaunch,
+  SIGN_IN_PROMPT,
   type StepName,
   startRecording,
   stepCount,
@@ -69,9 +71,26 @@ const captureOptions = (stops: Stops) => ({
 });
 
 async function replay(folder: string, tag: Tag, name: StepName, stops: Stops): Promise<void> {
-  const { run, result } = await replayLaunch(folder, tag, name, captureOptions(stops));
+  const { run, result } = await replayLaunch(folder, tag, name, {
+    ...captureOptions(stops),
+    waitForSignIn: process.stdin.isTTY
+      ? (question, signal) => waitForEnter(question, signal ?? stops.stop, stops)
+      : undefined,
+  });
   writeSavedRun(folder, run);
   if (result.kind === "failed") process.exitCode = 1;
+}
+
+/** Asks the question and waits for Enter; Ctrl+C, or the app exiting, stops the wait instead. */
+async function waitForEnter(question: string, signal: AbortSignal, stops: Stops): Promise<void> {
+  const input = createQuestions({ input: process.stdin, output: process.stderr });
+  // A terminal hands Ctrl+C to the line reader rather than the process.
+  input.on("SIGINT", stops.interrupt);
+  try {
+    await input.question(question, { signal });
+  } finally {
+    input.close();
+  }
 }
 
 async function record(folder: string, tag: Tag, name: StepName, stops: Stops): Promise<void> {
@@ -87,9 +106,24 @@ async function record(folder: string, tag: Tag, name: StepName, stops: Stops): P
     if (process.stdin.isTTY) input.prompt();
   };
   prompt();
+  let isSigningIn = false;
   for await (const line of input) {
+    // Whatever is typed once the person has signed in on the simulator ends the sign-in.
+    if (isSigningIn) {
+      isSigningIn = false;
+      show(await session.send({ kind: "password" }));
+      input.prompt();
+      continue;
+    }
     const parsed = parseRecordLine(line);
     if (parsed.ok && parsed.command.kind === "done") break;
+    if (parsed.ok && parsed.command.kind === "sign-in") {
+      const reply = await session.send(parsed.command);
+      isSigningIn = reply.ok;
+      if (reply.ok) process.stderr.write(SIGN_IN_PROMPT);
+      else show(reply);
+      continue;
+    }
     if (line.trim() !== "")
       show(parsed.ok ? await session.send(parsed.command) : { ok: false, error: parsed.error });
     input.prompt();

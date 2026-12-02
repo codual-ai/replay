@@ -15,8 +15,8 @@ const confirm = z
   );
 
 /**
- * Registers the recording tools: start_recording, then describe_screen, tap, type_text and swipe, each recorded by
- * what it acted on, then stop_recording. One recording at a time; it is cancelled when the server closes.
+ * Registers the recording tools: start_recording, then describe_screen, tap, type_text, start_sign_in and
+ * password_step, and swipe, each recorded by what it acted on, then stop_recording. One recording at a time; it is cancelled when the server closes.
  */
 export function registerStepTools(server: McpServer, folder: string): void {
   // Kept after it ends, until stop_recording reads how it went.
@@ -90,10 +90,28 @@ export function registerStepTools(server: McpServer, folder: string): void {
     "type_text",
     {
       description:
-        "Types into the focused field on the recording's screen, and records it. Never type passwords: steps are saved as written.",
+        "Types into the focused field on the recording's screen, and records it as written. Refused for a password field: use password_step.",
       inputSchema: z.strictObject({ text: z.string().min(1) }),
     },
     ({ text }, extra) => send({ kind: "type", text }, extra),
+  );
+  server.registerTool(
+    "start_sign_in",
+    {
+      description:
+        "Starts a password step: ask the person to sign in on the simulator themselves (the password, submit, and any code it asks for), then call password_step. Replay never sees, saves or types a password, and takes no screenshot meanwhile.",
+      inputSchema: z.strictObject({}),
+    },
+    (_request, extra) => send({ kind: "sign-in" }, extra),
+  );
+  server.registerTool(
+    "password_step",
+    {
+      description:
+        "Records the password step once the person is past sign-in; the next step is whatever comes after it. A replay over MCP stops at this step, so suggest starting the app already signed in.",
+      inputSchema: z.strictObject({}),
+    },
+    (_request, extra) => send({ kind: "password" }, extra),
   );
   server.registerTool(
     "swipe",

@@ -48,7 +48,7 @@ export function startRecording(
   // Read as the recording ends: stopping later, such as while waiting for a crash's report, doesn't cancel it.
   let isCancelled = false;
   const record: Drive<RecordingEnd> = async (app, driving) => {
-    const end = await recordSteps(app.screen, queue, driving);
+    const end = await recordSteps(app, queue, driving);
     isCancelled = signal.aborted;
     return end;
   };

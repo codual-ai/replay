@@ -11,6 +11,7 @@ export { displayLine, type LogLine } from "./lines.js";
 export { recordAttached, recordLaunch } from "./record.js";
 export { outcomeLine } from "./run-outcome.js";
 export { type Run, runPath, runTitle } from "./runs.js";
+export { SIGN_IN_PROMPT } from "./steps/password.js";
 export type { RecordCommand, Reply } from "./steps/record-command.js";
 export { type RecordedRun, startRecording } from "./steps/recording-session.js";
 export { replayLaunch } from "./steps/replay-launch.js";

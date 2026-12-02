@@ -46,6 +46,8 @@ const tapSchema = z.strictObject({
   confirmed: z.literal(true).optional(),
 });
 const typeSchema = z.strictObject({ action: z.literal("type"), text });
+/** Where the person typed a password on the simulator themselves: Replay never sees, saves or types it. */
+const passwordSchema = z.strictObject({ action: z.literal("password") });
 /** A swipe on an element, or on the whole screen when it names none. */
 const swipeSchema = z.strictObject({
   action: z.literal("swipe"),
@@ -53,7 +55,7 @@ const swipeSchema = z.strictObject({
   target: targetSchema.optional(),
   confirmed: z.literal(true).optional(),
 });
-const stepSchema = z.discriminatedUnion("action", [tapSchema, typeSchema, swipeSchema]);
+const stepSchema = z.discriminatedUnion("action", [tapSchema, typeSchema, passwordSchema, swipeSchema]);
 export type Step = z.infer<typeof stepSchema>;
 
 const stepFileSchema = z.strictObject({

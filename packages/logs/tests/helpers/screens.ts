@@ -24,7 +24,14 @@ export const app = (children: readonly ScreenElement[]) =>
   element("application", { label: "Cards" }, [0, 0, 393, 852], children);
 
 /** The UI-test helper's raw element types, for the fake helper's screens. */
-const HELPER_TYPES: Record<string, number> = { application: 2, button: 9, text: 48, navigationBar: 21 };
+const HELPER_TYPES: Record<string, number> = {
+  application: 2,
+  button: 9,
+  text: 48,
+  textField: 49,
+  secureTextField: 50,
+  navigationBar: 21,
+};
 
 /** The element as the UI-test helper sends it, for the fake helper. */
 export const helperElement = (screen: ScreenElement): unknown => ({

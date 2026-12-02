@@ -4,20 +4,28 @@ import type { DrivenApp } from "../app-screen.js";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
 import { type DrivenRun, driveLaunch, type RecordOptions } from "../record.js";
 import type { Tag } from "../tag.js";
-import { outcomeText, replaySteps, type Screenshot, type StepsOutcome } from "./replay-steps.js";
+import {
+  outcomeText,
+  type ReplayOptions,
+  replaySteps,
+  type Screenshot,
+  type SignInWait,
+  type StepsOutcome,
+} from "./replay-steps.js";
 import { readSteps, type StepName } from "./step-file.js";
 
 const SCREENSHOTS_FOLDER = "screenshots";
 
 /**
  * Launches the app like `recordLaunch` and replays the named steps on it, capturing the lines holding `tag` until
- * the last step is done or one fails. The run's notes say how the replay went.
+ * the last step is done or one fails. The run's notes say how the replay went. Without `waitForSignIn`, a password
+ * step ends the replay, since Replay never types passwords; while it waits, no screenshot is taken.
  */
 export async function replayLaunch(
   folder: string,
   tag: Tag,
   name: StepName,
-  options: Omit<RecordOptions, "seconds"> = {},
+  options: Omit<RecordOptions, "seconds"> & Pick<ReplayOptions, "waitForSignIn"> = {},
 ): Promise<DrivenRun<StepsOutcome>> {
   const steps = await readSteps(folder, name);
   return driveLaunch(
@@ -29,12 +37,22 @@ export async function replayLaunch(
         screenshot,
         signal,
         onStatus: options.onStatus,
+        waitForSignIn: options.waitForSignIn && withoutScreenshots(app, options.waitForSignIn),
       });
       app.note(outcomeText(outcome));
       return outcome;
     },
     options,
   );
+}
+
+/** Waits for the person to sign in with screenshots paused; a stop meanwhile leaves them paused, so none shows it. */
+function withoutScreenshots(app: DrivenApp, waitForSignIn: SignInWait): SignInWait {
+  return async (question, signal) => {
+    const resume = await app.pauseScreenshots();
+    await waitForSignIn(question, signal);
+    resume();
+  };
 }
 
 /** A screenshot of the screen a step failed on, as `.replay/screenshots/<name>-step-<n>-<time>.png`, one per run. */
