@@ -16,6 +16,11 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./crash": {
+      "source": "./src/crash/index.ts",
+      "types": "./dist/crash/index.d.ts",
+      "default": "./dist/crash/index.js"
     }
   },
   "files": [

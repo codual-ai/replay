@@ -149,6 +149,38 @@ installs hooks itself:
 exec replay logs check
 ```
 
+## Did the app crash?
+
+Other tools can ask Replay's library how an app they launched themselves ended, with no recording involved:
+
+```ts
+import { crashLine, launchOutcome } from "@codual/replay-logs/crash";
+
+const outcome = await launchOutcome({ udid, bundleId, pid, appPath, launchedAt, exitedAt }, { signal });
+if (outcome.kind === "crashed" && outcome.report.kind === "found") console.log(crashLine(outcome.report.summary));
+// The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42).
+```
+
+Call it once the app's process has ended; the times are milliseconds since 1970. It reads how the process ended from
+the simulator's log, again for 2 seconds when the exit isn't logged yet, with each read stopped after 15 seconds, so
+at most 17 seconds in all. The outcome is one of:
+
+- `not-crashed`: the log names a clean exit (status 0), a force-quit or a voluntary exit.
+- `crashed`: the process died of a crash signal, such as `SIGSEGV` or `SIGTRAP`. Its `report` is the simulator's
+  crash report from `~/Library/Logs/DiagnosticReports` (or `reportsFolder`), waited for up to 60 seconds (or
+  `reportWaitMs`), with at most 10 more to name its frames: a summary (the exception, the
+  time, and the app's own top three frames on the crashed thread, named with `atos` against the built app at
+  `appPath` where the report doesn't name them) and the report's whole text, which names paths on your Mac. When no
+  one report matches the app, the process and the time, `report` says why instead.
+- `unclear`: the log was read, and names no exit or one that is neither of the above, such as `SIGKILL` or a
+  non-zero exit status. Replay never calls that "didn't crash".
+- `unknown`: the check couldn't run or finish: the log couldn't be read, or `signal` aborted first.
+
+Every `reason` is a full sentence you can show as it is. `launchOutcome` rejects only for a launch that isn't valid,
+such as a `pid` that isn't a positive whole number, an exit before the launch or a `reportWaitMs` that isn't a
+number; a failed check is `unknown`. An
+aborted `signal` ends the wait for a crash report as a crash with no report.
+
 ## Packages
 
 - `packages/logs`: runs your app on Replay's own simulator with `@codual/runner`, captures tagged lines, saves runs,

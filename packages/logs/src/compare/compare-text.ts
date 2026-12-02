@@ -103,12 +103,17 @@ function heading({ before, after }: RunComparison): string {
 
 /**
  * `Crashed in run 9 · didn't crash in run 10`; a run saved without how it ended, attached or older, has no crash
- * recorded. Nothing when neither run has an ending.
+ * recorded. Then a line for each run whose crash couldn't be checked or told, such as `Run 10: The simulator's log
+ * couldn't be read.` Nothing when neither run has an ending.
  */
 function crashText({ before, after }: RunComparison): string[] {
   if (before.outcome === undefined && after.outcome === undefined) return [];
   const text = [before, after].map(crashWords).join(" · ");
-  return [`${text.charAt(0).toUpperCase()}${text.slice(1)}`];
+  return [`${text.charAt(0).toUpperCase()}${text.slice(1)}`, ...[before, after].flatMap(crashReason)];
+}
+
+function crashReason({ id, outcome }: RunHeader): string[] {
+  return outcome?.kind === "unknown" || outcome?.kind === "unclear" ? [`Run ${id}: ${outcome.reason}`] : [];
 }
 
 function crashWords({ id, outcome }: RunHeader): string {
@@ -116,9 +121,9 @@ function crashWords({ id, outcome }: RunHeader): string {
     case undefined:
       return `no crash recorded in run ${id}`;
     case "unknown":
-      return `crash not checked in run ${id} (${outcome.reason})`;
+      return `crash not checked in run ${id}`;
     case "unclear":
-      return `couldn't tell whether run ${id} crashed (${outcome.reason})`;
+      return `couldn't tell whether run ${id} crashed`;
     case "crashed":
       return `crashed in run ${id}`;
     // Saved only once the simulator's log confirmed a normal exit.

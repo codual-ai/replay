@@ -37,19 +37,24 @@ export const crashReportFile = (id: number) => `.replay/runs/${id}/${CRASH_REPOR
 
 /**
  * The line saying how the run ended, when that is news: `The app crashed: EXC_BAD_ACCESS in CartView.total
- * (CartView.swift:42). Crash report saved with run 9.`, `Crash not checked (…).`,
- * or `Couldn't tell whether the app crashed (…).`
+ * (CartView.swift:42). Crash report saved with run 9.`, `Crash not checked. …`,
+ * or `Couldn't tell whether the app crashed. …`, each followed by the reason, a sentence of its own.
  */
 export function outcomeLine(id: number, outcome: RunOutcome | undefined): string | undefined {
-  if (outcome?.kind === "unknown") return `Crash not checked (${outcome.reason}).`;
-  if (outcome?.kind === "unclear") return `Couldn't tell whether the app crashed (${outcome.reason}).`;
+  if (outcome?.kind === "unknown") return `Crash not checked. ${outcome.reason}`;
+  if (outcome?.kind === "unclear") return `Couldn't tell whether the app crashed. ${outcome.reason}`;
   if (outcome?.kind !== "crashed") return undefined;
   const { report } = outcome;
   if (report.kind === "not-found") return report.reason;
-  const [topFrame] = report.summary.frames;
-  const crashed = `The app crashed: ${report.summary.exception}${topFrame === undefined ? "" : ` in ${topFrame}`}.`;
   // The reason a report wasn't saved is in the run's notes.
-  return `${crashed} ${report.kind === "saved" ? `Crash report saved with run ${id}.` : "The crash report wasn't saved."}`;
+  const saved =
+    report.kind === "saved" ? `Crash report saved with run ${id}.` : "The crash report wasn't saved.";
+  return `${crashLine(report.summary)} ${saved}`;
+}
+
+/** A crash in one line: `The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42).` */
+export function crashLine({ exception, frames: [topFrame] }: CrashSummary): string {
+  return `The app crashed: ${exception}${topFrame === undefined ? "" : ` in ${topFrame}`}.`;
 }
 
 /** How the run ended for the agent: the line above, then a crash's signal, time, the app's top frames and report. */

@@ -1,6 +1,6 @@
 import { mkdir, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { type AppRun, appOutcome, savedOutcome } from "../src/crash/app-outcome.js";
 import { MAX_REPORT_BYTES, readCrashReport } from "../src/crash/crash-report.js";
 import { crashSummary, type Symbolicate } from "../src/crash/crash-summary.js";
@@ -142,11 +142,11 @@ describe("summing up a crash", () => {
       "The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42). The crash report wasn't saved.",
     );
     expect(crashed({ kind: "not-found", reason })).toBe(reason);
-    expect(outcomeLine(9, { kind: "unknown", reason: "the log can't be read" })).toBe(
-      "Crash not checked (the log can't be read).",
+    expect(outcomeLine(9, { kind: "unknown", reason: "The log can't be read." })).toBe(
+      "Crash not checked. The log can't be read.",
     );
-    expect(outcomeLine(9, { kind: "unclear", reason: "the log doesn't say" })).toBe(
-      "Couldn't tell whether the app crashed (the log doesn't say).",
+    expect(outcomeLine(9, { kind: "unclear", reason: "The log doesn't say." })).toBe(
+      "Couldn't tell whether the app crashed. The log doesn't say.",
     );
     expect(outcomeLine(9, { kind: "stopped" })).toBeUndefined();
   });
@@ -155,7 +155,7 @@ describe("summing up a crash", () => {
 describe("deciding how the app's run ended", () => {
   const notChecked = {
     kind: "decided",
-    outcome: { kind: "unknown", reason: "Replay was stopped before checking for a crash" },
+    outcome: { kind: "unknown", reason: "The crash check was stopped before it finished." },
   };
 
   it("says the crash wasn't checked, however the run ended, when stopped before the check", async () => {
@@ -177,7 +177,7 @@ describe("deciding how the app's run ended", () => {
     await fakeTools([{ call: logShow, stdout: `${exitLine("<private>")}\n` }]);
     expect(await appOutcome(quitApp, {})).toEqual({
       kind: "decided",
-      outcome: { kind: "unclear", reason: "the simulator's log doesn't say how the app's process ended" },
+      outcome: { kind: "unclear", reason: "The simulator's log doesn't say how the app's process ended." },
     });
   });
 
@@ -196,7 +196,7 @@ describe("deciding how the app's run ended", () => {
         kind: "decided",
         outcome: {
           kind: "unclear",
-          reason: `the simulator's log names an exit Replay doesn't know: ${reason}`,
+          reason: `The simulator's log names an exit that is neither a crash nor a normal exit (${reason}).`,
         },
       });
     }
@@ -212,7 +212,7 @@ describe("deciding how the app's run ended", () => {
     await fakeTools([{ call: logShow, stdout: unsaid }]);
     expect(await appOutcome(quitApp, {})).toEqual({
       kind: "decided",
-      outcome: { kind: "unclear", reason: "the simulator's log doesn't say how the app's process ended" },
+      outcome: { kind: "unclear", reason: "The simulator's log doesn't say how the app's process ended." },
     });
   });
 
@@ -227,7 +227,7 @@ describe("deciding how the app's run ended", () => {
     const startedAt = Date.now();
     expect(await appOutcome(quitApp, {})).toEqual({
       kind: "decided",
-      outcome: { kind: "unclear", reason: "the simulator's log doesn't say how the app's process ended" },
+      outcome: { kind: "unclear", reason: "The simulator's log doesn't say how the app's process ended." },
     });
     expect(Date.now() - startedAt).toBeLessThan(5_000);
     expect((await calls()).length).toBeGreaterThan(1);
@@ -238,33 +238,34 @@ describe("deciding how the app's run ended", () => {
     expect(await appOutcome(quitApp, { signal: AbortSignal.timeout(300) })).toEqual(notChecked);
   });
 
-  it("says Replay stopped waiting when stopped while waiting for the crash report", async () => {
-    vi.stubEnv("HOME", await tempFolder());
-    await mkdir(path.join(process.env.HOME ?? "", "Library", "Logs", "DiagnosticReports"), {
-      recursive: true,
-    });
+  it("says the wait was stopped when stopped while waiting for the crash report", async () => {
     await fakeTools([{ call: logShow, stdout: `${segfaultLine}\n` }]);
     const stop = new AbortController();
-    const outcome = await appOutcome(quitApp, { signal: stop.signal, onStatus: () => stop.abort() });
+    const outcome = await appOutcome(quitApp, {
+      signal: stop.signal,
+      onStatus: () => stop.abort(),
+      reportsFolder: await tempFolder(),
+    });
     expect(outcome).toEqual({
       kind: "decided",
       outcome: {
         kind: "crashed",
         signal: "SIGSEGV",
-        report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
+        report: {
+          kind: "not-found",
+          reason: "The app crashed, but the wait for its crash report was stopped.",
+        },
       },
     });
   });
 
   it("names no folder when the crash report can't be looked for or saved", async () => {
-    const home = await tempFolder();
-    vi.stubEnv("HOME", home);
-    await mkdir(path.join(home, "Library", "Logs"), { recursive: true });
-    await writeFile(path.join(home, "Library", "Logs", "DiagnosticReports"), "not a folder");
+    const reportsFolder = path.join(await tempFolder(), "DiagnosticReports");
+    await writeFile(reportsFolder, "not a folder");
     await fakeTools([{ call: logShow, stdout: `${segfaultLine}\n` }]);
     const lookFailed =
-      "The app crashed, but Replay couldn't look for its crash report: a file system error (ENOTDIR)";
-    expect(await appOutcome(quitApp, {})).toEqual({
+      "The app crashed, but its crash report couldn't be looked for: a file system error (ENOTDIR).";
+    expect(await appOutcome(quitApp, { reportsFolder })).toEqual({
       kind: "decided",
       outcome: { kind: "crashed", signal: "SIGSEGV", report: { kind: "not-found", reason: lookFailed } },
     });

@@ -23,6 +23,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the code exactly as it was.
 - `replay compare <runA> <runB>` and the agent's `compare_runs`: what changed between two runs, lines paired by
   label rather than position, with `--markdown` for a pull request.
+- `@codual/replay-logs/crash`: `launchOutcome` tells another tool whether an app it launched on a simulator crashed,
+  with the crash report's summary and text, and `crashLine` puts a summary in one line. It is the check Replay runs
+  after its own launches, and loads none of the recorder, the steps or the MCP tools.
 
 ### Changed
 

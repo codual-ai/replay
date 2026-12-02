@@ -99,11 +99,11 @@ describe("capturing a crash", () => {
     const { outcome } = await recordLaunch(folder, tag);
     expect(outcome?.kind === "crashed" && outcome.report).toMatchObject({
       kind: "not-found",
-      reason: expect.stringContaining("Replay couldn't look for its crash report"),
+      reason: expect.stringContaining("its crash report couldn't be looked for"),
     });
   });
 
-  it("says Replay stopped waiting when hurried while waiting for the crash report", async () => {
+  it("says the wait was stopped when hurried while waiting for the crash report", async () => {
     const { folder, replies } = await buildableApp();
     await fakeTools([...replies, ...quittingApp(SEGFAULT)]);
     await reportsFolder();
@@ -117,7 +117,10 @@ describe("capturing a crash", () => {
     expect(run.outcome).toEqual({
       kind: "crashed",
       signal: "SIGSEGV",
-      report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
+      report: {
+        kind: "not-found",
+        reason: "The app crashed, but the wait for its crash report was stopped.",
+      },
     });
   });
 
@@ -175,10 +178,10 @@ describe("capturing a crash", () => {
     const run = await recordLaunch(folder, tag);
     expect(run.outcome).toEqual({
       kind: "unknown",
-      reason: "couldn't read the simulator's log: xcrun simctl failed: Bad predicate",
+      reason: "The simulator's log couldn't be read: xcrun simctl failed: Bad predicate.",
     });
     expect(formatForAgent(folder, run)).toContain(
-      "Crash not checked (couldn't read the simulator's log: xcrun simctl failed: Bad predicate).",
+      "Crash not checked. The simulator's log couldn't be read: xcrun simctl failed: Bad predicate.",
     );
   });
 
@@ -217,7 +220,10 @@ describe("capturing a crash", () => {
     expect(Date.now() - waitingSince).toBeLessThan(5_000);
     expect(run.outcome).toMatchObject({
       kind: "crashed",
-      report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
+      report: {
+        kind: "not-found",
+        reason: "The app crashed, but the wait for its crash report was stopped.",
+      },
     });
   });
 
