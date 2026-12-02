@@ -16,6 +16,7 @@ import {
   stepCount,
   type Tag,
 } from "@codual/replay";
+import { resolveAppFolder } from "./app-folder.js";
 import { parseRecordLine, RECORD_HELP } from "./record-line.js";
 import { writeSavedRun } from "./saved-run.js";
 import { listenForStops, type Stops } from "./stop-signals.js";
@@ -33,12 +34,12 @@ export async function run(args: readonly string[]): Promise<void> {
     allowPositionals: true,
     options: { record: { type: "string" }, steps: { type: "string" } },
   });
-  const [tagText, folderText = ".", ...extra] = positionals;
+  const [tagText, folderText, ...extra] = positionals;
   if (tagText === undefined) throw new Error(`Name the tag to capture. ${USAGE}`);
   if (extra.length > 0) throw new Error(`Unknown arguments: ${extra.join(" ")}.`);
   const mode = parseMode(values);
   const tag = parseTag(tagText);
-  const folder = path.resolve(folderText);
+  const folder = await resolveAppFolder(folderText);
   const stops = listenForStops();
   try {
     switch (mode.kind) {

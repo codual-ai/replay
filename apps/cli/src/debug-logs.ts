@@ -10,6 +10,7 @@ import {
   removalReport,
   removeDebugLogs,
 } from "@codual/replay";
+import { readPositionals } from "./positionals.js";
 
 const PLACE = /^(.+):(\d+)$/;
 
@@ -70,7 +71,8 @@ async function remove(args: readonly string[], folder: string): Promise<void> {
 
 /** Fails while any debug log is still in the code, for a pre-commit hook. */
 async function check(args: readonly string[], folder: string): Promise<void> {
-  if (args.length > 0) throw new Error(`Unknown arguments: ${args.join(" ")}.`);
+  const extra = readPositionals(args);
+  if (extra.length > 0) throw new Error(`Unknown arguments: ${extra.join(" ")}.`);
   const { statuses, unchecked, notes } = await listDebugLogs(folder);
   for (const note of notes) process.stderr.write(`${note}\n`);
   const left = statuses.filter(({ state }) => state.kind !== "gone");
@@ -82,7 +84,7 @@ async function check(args: readonly string[], folder: string): Promise<void> {
 }
 
 function optionalTag(args: readonly string[]) {
-  const [tagText, ...extra] = args;
+  const [tagText, ...extra] = readPositionals(args);
   if (extra.length > 0) throw new Error(`Unknown arguments: ${extra.join(" ")}.`);
   return tagText === undefined ? undefined : parseTag(tagText);
 }

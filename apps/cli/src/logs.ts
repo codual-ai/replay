@@ -1,4 +1,3 @@
-import path from "node:path";
 import { parseArgs } from "node:util";
 import {
   ATTACH_NOTE,
@@ -8,6 +7,7 @@ import {
   recordAttached,
   recordLaunch,
 } from "@codual/replay";
+import { resolveAppFolder } from "./app-folder.js";
 import { debugLogs, isDebugLogCommand } from "./debug-logs.js";
 import { writeSavedRun } from "./saved-run.js";
 import { listenForStops } from "./stop-signals.js";
@@ -23,12 +23,12 @@ export async function logs(args: readonly string[]): Promise<void> {
     allowPositionals: true,
     options: { attach: { type: "boolean", default: false }, device: { type: "string" } },
   });
-  const [tagText, folderText = ".", ...extra] = positionals;
+  const [tagText, folderText, ...extra] = positionals;
   if (tagText === undefined) throw new Error("Name the tag to show, such as replay logs TASK-123.");
   if (extra.length > 0) throw new Error(`Unknown arguments: ${extra.join(" ")}.`);
   if (values.device !== undefined && !values.attach) throw new Error("--device only goes with --attach.");
   const tag = parseTag(tagText);
-  const folder = path.resolve(folderText);
+  const folder = await resolveAppFolder(folderText);
   // The first Ctrl+C stops capturing and saves the run; a second one cuts the waits while stopping short.
   const stops = listenForStops();
   const options = {

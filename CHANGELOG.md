@@ -34,6 +34,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 - Screenshots (`.replay/screenshots`) and comparison pictures (`.replay/compare`) are kept out of git, as runs are.
   To stop tracking pictures already committed: `git rm -r --cached .replay/screenshots .replay/compare`.
+- First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a
+  folder with no app. Every command shows its help for `--help` or `-h`.
 
 ## @codual/replay 0.1.0
 

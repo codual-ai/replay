@@ -2,9 +2,10 @@
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { compare } from "./compare.js";
+import { describeFailure } from "./describe-failure.js";
 import { logs } from "./logs.js";
 import { mcp } from "./mcp.js";
-import { reply } from "./reply.js";
+import { asksForHelp, reply } from "./reply.js";
 import { run } from "./run.js";
 
 const packageSchema = z.object({ version: z.string() });
@@ -18,9 +19,9 @@ const COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<void>> 
 
 const [command = "", ...rest] = process.argv.slice(2);
 const runCommand = COMMANDS.get(command);
-if (runCommand !== undefined) {
+if (runCommand !== undefined && !asksForHelp(rest)) {
   await runCommand(rest).catch((error: unknown) => {
-    process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
+    process.stderr.write(`${describeFailure(error)}\n`);
     process.exitCode = 1;
   });
 } else {

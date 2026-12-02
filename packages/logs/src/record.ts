@@ -11,6 +11,7 @@ import { type RunScreenshots, runScreenshots } from "./screenshots/run-screensho
 import { type Tag, tagPredicate } from "./tag.js";
 import { timeoutSignal } from "./timeout-signal.js";
 import { unifiedLogLine } from "./unified-log.js";
+import { adviseOnXcode } from "./xcode-advice.js";
 
 export interface RecordOptions {
   /** Called with each tagged line as it arrives, so in arrival order; the saved run is in time order. */
@@ -93,10 +94,10 @@ async function launchAndCapture<T>(
   options: RecordOptions,
 ): Promise<DrivenRun<T>> {
   const { signal, onStatus } = options;
+  const app = await findApp(folder, signal);
   const runner = replayRunner();
   const simulator = await runner.openSimulator(signal);
   try {
-    const app = await findApp(folder, signal);
     onStatus?.(`Building ${app.scheme}…`);
     const built = await simulator.build(app, signal);
     onStatus?.(`Launching it on ${runner.simulatorName}…`);
@@ -307,7 +308,8 @@ async function startUnifiedLog(
     signal.throwIfAborted();
   }
   if (exit === undefined) return log;
-  throw new Error(`Couldn't read the simulator's log. ${exitDetail(exit)}`.trim());
+  const failure = `Couldn't read the simulator's log. ${exitDetail(exit)}`.trim();
+  throw new Error(adviseOnXcode("xcrun", exit.stderr) ?? failure);
 }
 
 /** The arguments that stream the unified log; the tag goes in as one argument, never through a shell. */

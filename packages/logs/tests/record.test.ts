@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { recordAttached, recordLaunch } from "../src/record.js";
 import { readRun } from "../src/runs.js";
 import { parseTag } from "../src/tag.js";
@@ -145,13 +145,22 @@ describe("recording a launch", () => {
   });
 
   it("stops while finding the simulator, before building", async () => {
-    const { folder } = await buildableApp();
-    const calls = await fakeTools([{ call: ["xcrun", "simctl", "list"], hangMs: 60_000 }]);
+    const { folder, replies } = await buildableApp();
+    const calls = await fakeTools([{ call: ["xcrun", "simctl", "list"], hangMs: 60_000 }, ...replies]);
     const stop = new AbortController();
     setTimeout(() => stop.abort(new Error("Stopped.")), 300);
     await expect(recordLaunch(folder, tag, { signal: stop.signal })).rejects.toThrow("Stopped.");
-    expect((await calls()).some((call) => call[0] === "xcodebuild")).toBe(false);
+    expect((await calls()).some((call) => call[1] === "build")).toBe(false);
     expect(await LOCK_HELD()).toBe(false);
+  });
+
+  it("looks for the app before it runs any tool", async () => {
+    const { replies } = await buildableApp();
+    const calls = await fakeTools(replies);
+    await expect(recordLaunch(await tempFolder(), tag)).rejects.toThrow(
+      "No .xcodeproj or .xcworkspace in this folder.",
+    );
+    expect(await calls()).toEqual([]);
   });
 });
 
@@ -187,6 +196,31 @@ describe("recording attached", () => {
     await fakeTools([listedDevices([{ udid: "ONE", name: "iPhone 16", state: "Shutdown" }])]);
     await expect(recordAttached(await tempFolder(), tag, { device: "ONE" })).rejects.toThrow(
       "No booted simulator is called ONE.",
+    );
+  });
+
+  it("says to install Xcode when xcrun isn't there", async () => {
+    vi.stubEnv("PATH", await tempFolder());
+    await expect(recordAttached(await tempFolder(), tag)).rejects.toThrow(
+      new Error(
+        "xcrun wasn't found. Xcode's command-line tools are needed: install Xcode, then run xcode-select --install.",
+      ),
+    );
+  });
+
+  it("says to select the full Xcode when the log can't start with only its command-line tools", async () => {
+    await fakeTools([
+      listedDevices([{ udid: "ONE", name: "iPhone 16", state: "Booted" }]),
+      {
+        call: ["xcrun", "simctl", "spawn"],
+        stderr: `xcrun: error: unable to find utility "simctl", not a developer tool or in PATH`,
+        exitCode: 72,
+      },
+    ]);
+    await expect(recordAttached(await tempFolder(), tag)).rejects.toThrow(
+      new Error(
+        "xcrun needs the full Xcode, not only its command-line tools. Install Xcode, then run sudo xcode-select -s /Applications/Xcode.app.",
+      ),
     );
   });
 });

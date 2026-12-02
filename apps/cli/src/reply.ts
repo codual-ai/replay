@@ -31,15 +31,16 @@ Options:
   --help, -h       Show this help.
   --version, -v    Show the version.`;
 
-const HELP_FLAGS: ReadonlySet<string> = new Set(["--help", "-h"]);
 const VERSION_FLAGS: ReadonlySet<string> = new Set(["--version", "-v"]);
 
 export type Reply = { ok: true; text: string } | { ok: false; error: string };
 
+export const asksForHelp = (args: readonly string[]) => args.some((arg) => arg === "--help" || arg === "-h");
+
 /** What the command prints for its arguments; with none, it shows the help. */
 export function reply(args: readonly string[], version: string): Reply {
   const [only, ...rest] = args;
-  if (only === undefined || (rest.length === 0 && HELP_FLAGS.has(only))) return { ok: true, text: HELP };
+  if (only === undefined || asksForHelp(args)) return { ok: true, text: HELP };
   if (rest.length === 0 && VERSION_FLAGS.has(only)) return { ok: true, text: version };
   return { ok: false, error: `Unknown arguments: ${args.join(" ")}. Run replay --help to see the options.` };
 }

@@ -1,4 +1,5 @@
 import { startTool } from "@codual/runner";
+import { adviseOnXcode } from "./xcode-advice.js";
 
 /** Output past this many lines is left out; the tools run here print a handful. */
 const MAX_LINES = 1_000;
@@ -29,7 +30,10 @@ export async function toolOutput(
     signal?.throwIfAborted();
     // A stopped tool may still exit 0, with only part of its output.
     if (timedOut) throw new Error(`${tool} ${args[0]} took longer than ${timeoutMs / 1000} seconds`);
-    if (code !== 0) throw new Error(`${tool} ${args[0]} failed: ${stderr || `exit code ${code ?? "none"}`}`);
+    if (code !== 0) {
+      const failure = `${tool} ${args[0]} failed: ${stderr || `exit code ${code ?? "none"}`}`;
+      throw new Error(adviseOnXcode(tool, stderr) ?? failure);
+    }
     return lines;
   } finally {
     clearTimeout(timer);
