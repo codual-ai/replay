@@ -17,8 +17,8 @@ const crashReportSchema = z.discriminatedUnion("kind", [
 export type CrashReport = z.infer<typeof crashReportSchema>;
 
 /**
- * How a launched app's run ended: it quit, it crashed from `signal`, Replay stopped it, the time ran out, or Replay
- * couldn't check whether it crashed.
+ * How a launched app's run ended: it quit, it crashed from `signal`, Replay stopped it, the time ran out, Replay
+ * couldn't check whether it crashed, or checked and couldn't tell.
  */
 export const runOutcomeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("exited") }),
@@ -26,6 +26,7 @@ export const runOutcomeSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("stopped") }),
   z.object({ kind: z.literal("timed-out") }),
   z.object({ kind: z.literal("unknown"), reason: z.string() }),
+  z.object({ kind: z.literal("unclear"), reason: z.string() }),
 ]);
 export type RunOutcome = z.infer<typeof runOutcomeSchema>;
 
@@ -36,10 +37,12 @@ export const crashReportFile = (id: number) => `.replay/runs/${id}/${CRASH_REPOR
 
 /**
  * The line saying how the run ended, when that is news: `The app crashed: EXC_BAD_ACCESS in CartView.total
- * (CartView.swift:42). Crash report saved with run 9.`, or `Crash not checked (…).`
+ * (CartView.swift:42). Crash report saved with run 9.`, `Crash not checked (…).`,
+ * or `Couldn't tell whether the app crashed (…).`
  */
 export function outcomeLine(id: number, outcome: RunOutcome | undefined): string | undefined {
   if (outcome?.kind === "unknown") return `Crash not checked (${outcome.reason}).`;
+  if (outcome?.kind === "unclear") return `Couldn't tell whether the app crashed (${outcome.reason}).`;
   if (outcome?.kind !== "crashed") return undefined;
   const { report } = outcome;
   if (report.kind === "not-found") return report.reason;

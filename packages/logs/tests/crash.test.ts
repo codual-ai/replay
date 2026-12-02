@@ -145,6 +145,9 @@ describe("summing up a crash", () => {
     expect(outcomeLine(9, { kind: "unknown", reason: "the log can't be read" })).toBe(
       "Crash not checked (the log can't be read).",
     );
+    expect(outcomeLine(9, { kind: "unclear", reason: "the log doesn't say" })).toBe(
+      "Couldn't tell whether the app crashed (the log doesn't say).",
+    );
     expect(outcomeLine(9, { kind: "stopped" })).toBeUndefined();
   });
 });
@@ -174,7 +177,7 @@ describe("deciding how the app's run ended", () => {
     await fakeTools([{ call: logShow, stdout: `${exitLine("<private>")}\n` }]);
     expect(await appOutcome(quitApp, {})).toEqual({
       kind: "decided",
-      outcome: { kind: "unknown", reason: "the simulator's log doesn't say how the app's process ended" },
+      outcome: { kind: "unclear", reason: "the simulator's log doesn't say how the app's process ended" },
     });
   });
 
@@ -192,7 +195,7 @@ describe("deciding how the app's run ended", () => {
       expect(await appOutcome(quitApp, {})).toEqual({
         kind: "decided",
         outcome: {
-          kind: "unknown",
+          kind: "unclear",
           reason: `the simulator's log names an exit Replay doesn't know: ${reason}`,
         },
       });
@@ -209,7 +212,7 @@ describe("deciding how the app's run ended", () => {
     await fakeTools([{ call: logShow, stdout: unsaid }]);
     expect(await appOutcome(quitApp, {})).toEqual({
       kind: "decided",
-      outcome: { kind: "unknown", reason: "the simulator's log doesn't say how the app's process ended" },
+      outcome: { kind: "unclear", reason: "the simulator's log doesn't say how the app's process ended" },
     });
   });
 
@@ -224,7 +227,7 @@ describe("deciding how the app's run ended", () => {
     const startedAt = Date.now();
     expect(await appOutcome(quitApp, {})).toEqual({
       kind: "decided",
-      outcome: { kind: "unknown", reason: "the simulator's log doesn't say how the app's process ended" },
+      outcome: { kind: "unclear", reason: "the simulator's log doesn't say how the app's process ended" },
     });
     expect(Date.now() - startedAt).toBeLessThan(5_000);
     expect((await calls()).length).toBeGreaterThan(1);

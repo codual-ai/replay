@@ -46,8 +46,7 @@ export async function processEnd(
   pid: number,
   signal: AbortSignal | undefined,
 ): Promise<ProcessEnd> {
-  if (!BUNDLE_ID.test(bundleId))
-    return { kind: "unknown", reason: `the bundle id ${bundleId} can't go in a log query` };
+  if (!BUNDLE_ID.test(bundleId)) throw new Error(`the bundle id ${bundleId} can't go in a log query`);
   const predicate = `subsystem == "com.apple.FrontBoard" AND eventMessage CONTAINS "<${bundleId}>:${pid}] Process exited"`;
   const start = `@${Math.floor(launchedAt / 1000)}`;
   const args = ["simctl", "spawn", udid, "log", "show", "--style", "ndjson", "--start", start];

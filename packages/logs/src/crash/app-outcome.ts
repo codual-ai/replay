@@ -55,7 +55,7 @@ export async function appOutcome(
   } catch (error) {
     return signal?.aborted ? unchecked : unknown(`couldn't read the simulator's log: ${errorText(error)}`);
   }
-  if (end.kind === "unknown") return unknown(end.reason);
+  if (end.kind === "unknown") return decided({ kind: "unclear", reason: end.reason });
   // The one place a run is said not to have crashed.
   if (end.kind === "not-crashed") return decided({ kind: app.ending });
   onStatus?.(`The app crashed (${end.signal}); waiting for its crash report…`);
