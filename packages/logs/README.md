@@ -1,6 +1,6 @@
 # @codual/replay-logs
 
-Codual Replay's library. It builds your iOS app and runs it on Replay's own simulator, saves the log lines you
+Codual Replay's library. It builds your mobile app and runs it on Replay's own simulator, saves the log lines you
 tagged, records the steps that reach a bug and replays them, and checks whether a launched app crashed.
 
 > **Status: early.** The API may change in any release. The `replay` command isn't published yet; this package is
@@ -91,10 +91,6 @@ The main entry is what the `replay` command is built from. It isn't documented y
 
 It runs apps with [`@codual/runner`](https://www.npmjs.com/package/@codual/runner), on a simulator of its own
 named `Codual Replay iPhone`.
-
-## Platforms
-
-iOS, on the iOS Simulator, today.
 
 ## License
 

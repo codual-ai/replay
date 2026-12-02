@@ -15,7 +15,7 @@ The `replay` command (`@codual/replay`), not published yet.
 - Text after a return or tab is never typed or saved, on any screen, since it could reach a password field: type
   each field's text on its own. A replay stops at a saved step that has such text, typing none of it. Text may
   still end with a return, except beside a password field.
-- `replay logs <tag> [folder]`: builds and launches the iOS app on Replay's own simulator, shows the lines holding
+- `replay logs <tag> [folder]`: builds and launches the app on Replay's own simulator, shows the lines holding
   `[tag]` from `print()` and the unified log as they come, and saves them in time order as a numbered run in
   `.replay/runs`.
 - `replay logs <tag> --attach`: the same for the app already running on the booted simulator, from the unified log.
