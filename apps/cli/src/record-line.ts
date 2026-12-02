@@ -1,4 +1,4 @@
-import { DIRECTIONS, type Direction, type RecordCommand } from "@codual/replay-logs";
+import { DIRECTIONS, type Direction, type RecordCommand } from "@codual/replay";
 
 export const RECORD_HELP = `Commands, one per line:
   tap <name>              Tap the element with this label or id, and record it.

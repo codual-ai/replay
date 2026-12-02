@@ -1,5 +1,5 @@
 {
-  "name": "@codual/replay",
+  "name": "@codual/replay-cli",
   "version": "0.0.0",
   "private": true,
   "description": "The replay command: your app's tagged log lines, captured on the simulator and handed to your coding agent.",
@@ -27,7 +27,7 @@
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
-    "@codual/replay-logs": "workspace:*",
+    "@codual/replay": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "zod": "4.6.7"
   }

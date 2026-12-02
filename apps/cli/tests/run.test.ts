@@ -1,5 +1,5 @@
 import path from "node:path";
-import { parseStepName, parseTag } from "@codual/replay-logs";
+import { parseStepName, parseTag } from "@codual/replay";
 import { describe, expect, it } from "vitest";
 import { parseRecordLine } from "../src/record-line.js";
 import { replayCommand, run } from "../src/run.js";

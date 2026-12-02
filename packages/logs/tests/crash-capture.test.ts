@@ -9,7 +9,7 @@ import { parseStepName } from "../src/steps/step-file.js";
 import { parseTag } from "../src/tag.js";
 import { formatForAgent } from "../src/tool-replies.js";
 import { placeReport, processExited, reportTime } from "./helpers/crash-reports.js";
-import { type FakeReply, fakeTools } from "./helpers/fake-tools.js";
+import { type FakeReply, fakeTools, tempFolder } from "./helpers/fake-tools.js";
 import { app, button, helperElement } from "./helpers/screens.js";
 import { BUNDLE_ID, buildableApp, logStream, OWN_UDID } from "./helpers/simulator.js";
 
@@ -229,15 +229,17 @@ describe("capturing a crash", () => {
 
   it("keeps the recorded steps when stopped while waiting for the report of a crash", async () => {
     const { folder, replies } = await buildableApp();
-    const crashesLater = {
+    // The app crashes when the test says so, once the tap is recorded, however slow the machine is.
+    const crashNow = path.join(await tempFolder(), "crash-now");
+    const crashesOnCue = {
       stdout: "[TASK-123] opened\r\n",
       laterStdout: `${BUNDLE_ID}: ${PID}\n`,
-      laterMs: 1_500,
+      exitsOnFile: crashNow,
     };
     const tables = app([button(["Create a table"], "action-create-a-table", [22, 231, 349, 71])]);
     await fakeTools([
       ...replies,
-      ...quittingApp(SEGFAULT, { ...crashesLater, hangMs: 2_000 }),
+      ...quittingApp(SEGFAULT, crashesOnCue),
       { call: ["xcodebuild", "build-for-testing"], makesTestPlan: true },
       { call: ["xcodebuild", "test-without-building"], helperScreens: [tables, tables].map(helperElement) },
       { call: ["xcrun", "simctl", "io"], writesLastArgument: "PNG" },
@@ -253,6 +255,7 @@ describe("capturing a crash", () => {
     expect(await session.send({ kind: "tap", name: "Create a table", confirm: false })).toMatchObject({
       ok: true,
     });
+    await writeFile(crashNow, "");
     const { run, saved } = await session.ended;
     expect(saved).toMatchObject({ kind: "saved", stepCount: 1 });
     expect(run.outcome).toMatchObject({ kind: "crashed", report: { kind: "not-found" } });

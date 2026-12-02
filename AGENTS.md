@@ -6,11 +6,12 @@ holding `[TASK-123]`, saves them as a numbered run, and hands them to the agent 
 
 ## Layout
 
-- `packages/logs`: builds the app and runs it on Replay's own simulator with `@codual/runner`, captures tagged
-  lines from the app's output and the unified log, saves runs, adds and removes debug logs (`src/debug-logs`), and
-  the agent's tools over MCP. `src/steps` records the taps that reach a bug, by what was tapped, and replays them
-  (`step-file.ts` is the saved format, `target.ts` finds a step's element, `risky.ts` guards risky taps).
-- `apps/cli`: the `replay` command.
+- `packages/logs` (`@codual/replay`, the library): builds the app and runs it on Replay's own simulator with
+  `@codual/runner`, captures tagged lines from the app's output and the unified log, saves runs, adds and removes
+  debug logs (`src/debug-logs`), and the agent's tools over MCP. `src/steps` records the taps that reach a bug, by
+  what was tapped, and replays them (`step-file.ts` is the saved format, `target.ts` finds a step's element,
+  `risky.ts` guards risky taps).
+- `apps/cli` (`@codual/replay-cli`, private): the `replay` command.
 
 ## Rules
 

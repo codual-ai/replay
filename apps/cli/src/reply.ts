@@ -2,7 +2,7 @@ export const HELP = `Your app's tagged log lines, captured on the simulator and 
 
 Usage:
   replay logs <tag> [folder]
-      Build the iOS app in the folder, launch it on Codual's own simulator and show the lines holding [tag]
+      Build the app in the folder, launch it on Codual's own simulator and show the lines holding [tag]
       from print() and the unified log, until the app exits or Ctrl+C. Saves them in .replay/runs.
   replay logs <tag> [folder] --attach [--device <udid>]
       Read the unified log of the app already running on the booted simulator instead.

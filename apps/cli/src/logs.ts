@@ -7,7 +7,7 @@ import {
   parseTag,
   recordAttached,
   recordLaunch,
-} from "@codual/replay-logs";
+} from "@codual/replay";
 import { debugLogs, isDebugLogCommand } from "./debug-logs.js";
 import { writeSavedRun } from "./saved-run.js";
 import { listenForStops } from "./stop-signals.js";

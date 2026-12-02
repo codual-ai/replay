@@ -18,6 +18,8 @@ export interface FakeReply {
   /** Written to stdout `laterMs` after `stdout`, as a tool that logs more later would. */
   laterStdout?: string;
   laterMs?: number;
+  /** Waits for this file to exist, then writes `laterStdout` and exits: an app the test ends when it is ready. */
+  exitsOnFile?: string;
   /** Writes a test plan under the call's -derivedDataPath, as building the UI-test helper does. */
   makesTestPlan?: boolean;
   /**
@@ -52,7 +54,14 @@ const matches = (made, candidate) => candidate.call.every((part, index) => made[
 const answered = (candidate) => calls.filter((made) => matches(made, candidate)).length > candidate.onlyFirst;
 const reply = replies.find((candidate) => matches(call, candidate) && !answered(candidate)) || {};
 process.stdout.write(reply.stdout || "");
-if (reply.laterStdout) setTimeout(() => process.stdout.write(reply.laterStdout), reply.laterMs || 0);
+const writeLater = () => process.stdout.write(reply.laterStdout || "");
+if (reply.exitsOnFile !== undefined) {
+  const waiting = setInterval(() => {
+    if (!fs.existsSync(reply.exitsOnFile)) return;
+    clearInterval(waiting);
+    writeLater();
+  }, 10);
+} else if (reply.laterStdout) setTimeout(writeLater, reply.laterMs || 0);
 process.stderr.write(reply.stderr || "");
 process.exitCode = reply.exitCode || 0;
 if (reply.hangMs) setTimeout(() => {}, reply.hangMs);

@@ -9,7 +9,7 @@ import {
   parseTag,
   removalReport,
   removeDebugLogs,
-} from "@codual/replay-logs";
+} from "@codual/replay";
 
 const PLACE = /^(.+):(\d+)$/;
 

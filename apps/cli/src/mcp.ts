@@ -1,5 +1,5 @@
 import path from "node:path";
-import { DEBUG_LOOP, registerTools } from "@codual/replay-logs";
+import { DEBUG_LOOP, registerTools } from "@codual/replay";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 

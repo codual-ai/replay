@@ -5,7 +5,7 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
-The `replay` command (`@codual/replay`), not published yet.
+The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
@@ -26,13 +26,13 @@ The `replay` command (`@codual/replay`), not published yet.
 - `replay compare <runA> <runB>` and the agent's `compare_runs`: what changed between two runs, lines paired by
   label rather than position, with `--markdown` for a pull request.
 
-## @codual/replay-logs 0.1.0
+## @codual/replay 0.1.0
 
 The first release of Replay's library, published for Codual's other tools. Its API is early and may change.
 
 ### Added
 
-- `@codual/replay-logs/crash`: `launchOutcome` tells another tool whether an app it launched on a simulator crashed,
+- `@codual/replay/crash`: `launchOutcome` tells another tool whether an app it launched on a simulator crashed,
   with the crash report's summary and text, and `crashLine` puts a summary in one line. It is the check Replay runs
   after its own launches, and loads none of the recorder, the steps or the MCP tools.
 - `crashSummary`, on the same entry: a launch's outcome as a short text for a person or a coding agent, with the

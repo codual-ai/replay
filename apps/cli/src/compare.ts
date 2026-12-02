@@ -1,6 +1,6 @@
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { compareRuns, comparisonMarkdown, comparisonText, parseRunRef, parseTag } from "@codual/replay-logs";
+import { compareRuns, comparisonMarkdown, comparisonText, parseRunRef, parseTag } from "@codual/replay";
 
 /**
  * `replay compare <runA> <runB> [folder]`: the lines that changed between two runs, paired by label. Runs are numbers,

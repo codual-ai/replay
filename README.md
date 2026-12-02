@@ -2,7 +2,7 @@
 
 Your coding agent's debug loop for mobile apps: tagged logs from the running app, straight back to the agent.
 
-> **Status: early work in progress.** Only the library, [`@codual/replay-logs`](packages/logs), is released to npm
+> **Status: early work in progress.** Only the library, [`@codual/replay`](packages/logs), is released to npm
 > (0.1.0); the `replay` command isn't yet.
 
 Tag the log lines for a task, such as `print("[TASK-123] cart total: \(total)")` or
@@ -155,7 +155,7 @@ exec replay logs check
 Other tools can ask Replay's library how an app they launched themselves ended, with no recording involved:
 
 ```ts
-import { crashLine, launchOutcome } from "@codual/replay-logs/crash";
+import { crashLine, launchOutcome } from "@codual/replay/crash";
 
 const outcome = await launchOutcome({ udid, bundleId, pid, appPath, launchedAt, exitedAt }, { signal });
 if (outcome.kind === "crashed" && outcome.report.kind === "found") console.log(crashLine(outcome.report.summary));
@@ -188,7 +188,7 @@ aborted `signal` ends the wait for a crash report as a crash with no report.
 an agent, safe to hand on:
 
 ```ts
-import { crashSummary } from "@codual/replay-logs/crash";
+import { crashSummary } from "@codual/replay/crash";
 
 const text = crashSummary(outcome, { lastLines, secrets: [apiToken] });
 ```
@@ -227,9 +227,9 @@ crash report's raw `text`.
 
 ## Packages
 
-- `packages/logs`: runs your app on Replay's own simulator with `@codual/runner`, captures tagged lines, saves runs,
-  and the agent's tools over MCP.
-- `apps/cli`: the `replay` command.
+- `packages/logs` (`@codual/replay`, the library): runs your app on Replay's own simulator with `@codual/runner`,
+  captures tagged lines, saves runs, and the agent's tools over MCP.
+- `apps/cli` (`@codual/replay-cli`, private): the `replay` command.
 
 ## License
 

@@ -23,7 +23,7 @@ importers:
 
   apps/cli:
     dependencies:
-      '@codual/replay-logs':
+      '@codual/replay':
         specifier: workspace:*
         version: link:../../packages/logs
       '@modelcontextprotocol/sdk':

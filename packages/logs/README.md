@@ -1,26 +1,26 @@
-# @codual/replay-logs
+# @codual/replay
 
-Codual Replay's library. It builds your mobile app and runs it on Replay's own simulator, saves the log lines you
-tagged, records the steps that reach a bug and replays them, and checks whether a launched app crashed.
+Codual Replay's library. It records the steps that reach a bug in your mobile app on the simulator and replays
+them, captures the log lines you tagged, and checks whether a launch crashed.
 
-> **Status: early.** The API may change in any release. The `replay` command isn't published yet; this package is
-> the library behind it. The crash check below is the part other tools use today.
+> **Status: early.** This package is the library today; the `replay` command isn't published yet and will ship
+> in this package. The API may change in any release. The crash check below is the part other tools use today.
 
 ## Install
 
 ```sh
-npm install @codual/replay-logs
+npm install @codual/replay
 ```
 
 Needs macOS with Xcode and an iOS simulator runtime, and Node.js 22.12 or later.
 
 ## Did the app crash?
 
-`@codual/replay-logs/crash` tells you how an app you launched on a simulator ended. It loads none of the recorder,
+`@codual/replay/crash` tells you how an app you launched on a simulator ended. It loads none of the recorder,
 the steps or the agent's tools.
 
 ```ts
-import { crashSummary, launchOutcome } from "@codual/replay-logs/crash";
+import { crashSummary, launchOutcome } from "@codual/replay/crash";
 
 const outcome = await launchOutcome({ udid, bundleId, pid, appPath, launchedAt, exitedAt });
 const text = crashSummary(outcome, { lastLines, secrets: [apiToken] });
