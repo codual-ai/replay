@@ -18,6 +18,8 @@ const CRASH_SIGNALS: ReadonlySet<string> = new Set([
   "SIGSYS",
   "SIGTRAP",
 ]);
+/** Exits, as `domain:code`, that mean the app wasn't a crash: it exited cleanly, or was quit. */
+const NORMAL_EXITS: ReadonlySet<string> = new Set(["exit:0", "frontboard:force-quit"]);
 const eventSchema = z.object({ eventMessage: z.string() });
 const UNSAID: ProcessEnd = {
   kind: "unknown",
@@ -57,10 +59,14 @@ export async function processEnd(
   return UNSAID;
 }
 
-/** Crashed for a crash signal, not crashed for any other status the log names, and unknown for one it doesn't. */
+/** Crashed for a crash signal, not crashed for a known normal exit, and unknown for any other status. */
 function endFrom(message: string): ProcessEnd {
   const [, domain, code] = EXIT_STATUS.exec(message) ?? [];
   if (domain === undefined || code === undefined) return UNSAID;
   if (domain === "signal" && CRASH_SIGNALS.has(code)) return { kind: "crashed", signal: code };
-  return { kind: "not-crashed" };
+  if (NORMAL_EXITS.has(`${domain}:${code}`)) return { kind: "not-crashed" };
+  return {
+    kind: "unknown",
+    reason: `the simulator's log names an exit Replay doesn't know: ${domain} ${code}`,
+  };
 }
