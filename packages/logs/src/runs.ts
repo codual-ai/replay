@@ -1,4 +1,4 @@
-import { mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { hasCode } from "./has-code.js";
@@ -73,7 +73,8 @@ export async function saveRun(
   const merged = mergeByTime(lines);
   for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
     const id = Math.max(0, ...(await runIds(folder))) + 1;
-    // Creating the file claims the number; until its header is written, the run lists as unreadable.
+    // Creating the file claims the number; until its header is written, the run lists as unreadable, and a run that
+    // fails to save gives its number back.
     const file = await open(runPath(folder, id), "wx").catch((error: unknown) => {
       if (hasCode(error, "EEXIST")) return undefined;
       throw error;
@@ -88,9 +89,12 @@ export async function saveRun(
         outcome: ending.outcome,
       };
       await file.writeFile([header, ...merged].map((entry) => `${JSON.stringify(entry)}\n`).join(""));
-      return { id, ...header, lines: merged };
-    } finally {
       await file.close();
+      return { id, ...header, lines: merged };
+    } catch (error) {
+      await file.close().catch(() => undefined);
+      await rm(runPath(folder, id), { force: true });
+      throw error;
     }
   }
   throw new Error("Couldn't save the run: too many runs were saving at once.");

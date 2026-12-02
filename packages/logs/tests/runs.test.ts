@@ -39,6 +39,16 @@ describe("runs", () => {
     expect(await readFile(ignore, "utf8")).toBe("*.log\n");
   });
 
+  it("leaves no run behind when saving it fails", async () => {
+    const folder = await tempFolder();
+    const failing = async () => {
+      throw new Error("Disk full.");
+    };
+    await expect(saveRun(folder, tag, lines, [], failing)).rejects.toThrow("Disk full.");
+    expect(await listRuns(folder)).toEqual([]);
+    expect((await saveRun(folder, tag, lines)).id).toBe(1);
+  });
+
   it("numbers runs one after another across tags", async () => {
     const folder = await tempFolder();
     const saved = [];
