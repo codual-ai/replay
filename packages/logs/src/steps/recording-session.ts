@@ -1,3 +1,4 @@
+import type { Drive } from "../app-screen.js";
 import { type DrivenRun, driveLaunch, type RecordOptions } from "../record.js";
 import type { Run } from "../runs.js";
 import type { Tag } from "../tag.js";
@@ -44,11 +45,15 @@ export function startRecording(
     cancelled.signal,
     ...(options.signal === undefined ? [] : [options.signal]),
   ]);
-  const ended = driveLaunch(folder, tag, (app, driving) => recordSteps(app.screen, queue, driving), {
-    ...options,
-    signal,
-  })
-    .then((driven) => keep(folder, name, driven, signal.aborted))
+  // Read as the recording ends: stopping later, such as while waiting for a crash's report, doesn't cancel it.
+  let isCancelled = false;
+  const record: Drive<RecordingEnd> = async (app, driving) => {
+    const end = await recordSteps(app.screen, queue, driving);
+    isCancelled = signal.aborted;
+    return end;
+  };
+  const ended = driveLaunch(folder, tag, record, { ...options, signal })
+    .then((driven) => keep(folder, name, driven, isCancelled))
     .catch((error: unknown) => {
       queue.close(error instanceof Error ? error.message : String(error));
       throw error;

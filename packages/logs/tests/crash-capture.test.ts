@@ -4,10 +4,13 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { recordLaunch } from "../src/record.js";
 import { listRuns, readRun } from "../src/runs.js";
+import { startRecording } from "../src/steps/recording-session.js";
+import { parseStepName } from "../src/steps/step-file.js";
 import { parseTag } from "../src/tag.js";
 import { formatForAgent } from "../src/tool-replies.js";
 import { placeReport, processExited, reportTime } from "./helpers/crash-reports.js";
 import { type FakeReply, fakeTools } from "./helpers/fake-tools.js";
+import { app, button, helperElement } from "./helpers/screens.js";
 import { BUNDLE_ID, buildableApp, logStream, OWN_UDID } from "./helpers/simulator.js";
 
 const tag = parseTag("TASK-123");
@@ -217,5 +220,36 @@ describe("capturing a crash", () => {
       kind: "crashed",
       report: { kind: "not-found", reason: "Replay stopped waiting for the crash report." },
     });
+  });
+
+  it("keeps the recorded steps when stopped while waiting for the report of a crash", async () => {
+    const { folder, replies } = await buildableApp();
+    const crashesLater = {
+      stdout: "[TASK-123] opened\r\n",
+      laterStdout: `${BUNDLE_ID}: ${PID}\n`,
+      laterMs: 1_500,
+    };
+    const tables = app([button(["Create a table"], "action-create-a-table", [22, 231, 349, 71])]);
+    await fakeTools([
+      ...replies,
+      ...quittingApp(SEGFAULT, { ...crashesLater, hangMs: 2_000 }),
+      { call: ["xcodebuild", "build-for-testing"], makesTestPlan: true },
+      { call: ["xcodebuild", "test-without-building"], helperScreens: [tables, tables].map(helperElement) },
+      { call: ["xcrun", "simctl", "io"], writesLastArgument: "PNG" },
+    ]);
+    await reportsFolder();
+    const stop = new AbortController();
+    const session = startRecording(folder, tag, parseStepName("deck"), {
+      signal: stop.signal,
+      onStatus: (text) => {
+        if (text === WAITING) stop.abort();
+      },
+    });
+    expect(await session.send({ kind: "tap", name: "Create a table", confirm: false })).toMatchObject({
+      ok: true,
+    });
+    const { run, saved } = await session.ended;
+    expect(saved).toMatchObject({ kind: "saved", stepCount: 1 });
+    expect(run.outcome).toMatchObject({ kind: "crashed", report: { kind: "not-found" } });
   });
 });
