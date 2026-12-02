@@ -1,9 +1,9 @@
-import { z } from "zod";
 import { asSentence, errorText, pathlessErrorText } from "../error-text.js";
 import type { CrashSummary } from "../run-outcome.js";
 import { atos } from "./atos.js";
 import { crashSummary } from "./crash-summary.js";
 import { diagnosticReportsFolder, type FoundReport, waitForCrashReport } from "./find-crash-report.js";
+import { checkOptions, validLaunch } from "./launch-input.js";
 import { type ProcessEnd, processEnd } from "./process-end.js";
 
 /** One launch of an app on a simulator, once its process has ended. */
@@ -53,42 +53,25 @@ export interface LaunchOutcomeOptions {
 const REPORT_WAIT_MS = 60_000;
 /** Why the crash wasn't checked when `signal` aborted first. */
 export const STOPPED_BEFORE_CHECK = "The crash check was stopped before it finished.";
-// The latest time a Date can hold.
-const MAX_TIME_MS = 8.64e15;
-const time = z.number().nonnegative().max(MAX_TIME_MS);
-// The udid is an argument to simctl, and the bundle id and pid go inside a log query: none may carry syntax.
-const launchSchema: z.ZodType<AppLaunch> = z
-  .object({
-    udid: z.string().regex(/^\w[\w-]*$/),
-    bundleId: z.string().regex(/^[\w.-]+$/),
-    pid: z.number().int().positive(),
-    appPath: z.string().min(1),
-    launchedAt: time,
-    exitedAt: time,
-  })
-  .refine((launch) => launch.launchedAt <= launch.exitedAt, { path: ["exitedAt"] });
-// A wait that isn't a number would never end.
-const optionsSchema = z.object({
-  reportWaitMs: z.number().nonnegative().optional(),
-  reportsFolder: z.string().min(1).optional(),
-});
 
 /**
  * Whether the launched app crashed, from how the simulator's log says its process ended, and for a crash its
  * report from `~/Library/Logs/DiagnosticReports`, summed up with frames named by `atos` against `appPath`.
  *
- * Rejects only for a `launch` or option that isn't valid, such as a `pid` that isn't a positive whole number, an
- * exit before the launch or a `reportWaitMs` that isn't a number; a check that fails resolves as `unknown`. The log is read again for 2 seconds when the exit
- * isn't in it yet, each read stopped after 15 seconds, so that step takes at most 17. After a crash, the report is
- * waited for up to `reportWaitMs`, and naming its frames takes at most 10 seconds more.
+ * Rejects only for a `launch` or option that isn't valid, such as a `pid` that isn't a positive whole number or an
+ * exit before the launch; a check that fails resolves as `unknown`.
+ *
+ * Timing: the log is read again for 2 seconds when the exit isn't in it yet, each read stopped after 15 seconds,
+ * so that step takes at most 17. After a crash, the report is waited for up to `reportWaitMs`, and naming its
+ * frames takes at most 10 seconds more.
  */
 export async function launchOutcome(
   launch: AppLaunch,
   options: LaunchOutcomeOptions = {},
 ): Promise<LaunchOutcome> {
   const { signal } = options;
-  const checked = valid(launchSchema, launch, "launch's");
-  valid(optionsSchema, options, "options'");
+  const checked = validLaunch(launch);
+  checkOptions(options);
   if (signal?.aborted) return { kind: "unknown", reason: STOPPED_BEFORE_CHECK };
   let end: ProcessEnd;
   try {
@@ -107,14 +90,6 @@ export async function launchOutcome(
     // The caller's own failure to show the status says nothing about the crash.
   }
   return { kind: "crashed", signal: end.signal, report: await crashReport(checked, options) };
-}
-
-/** The value as `schema` reads it, or an error naming the first field of `owner` that isn't valid. */
-function valid<T>(schema: z.ZodType<T>, value: unknown, owner: string): T {
-  const parsed = schema.safeParse(value);
-  if (parsed.success) return parsed.data;
-  const field = parsed.error.issues[0]?.path.join(".") || "value";
-  throw new Error(`The crash can't be checked: the ${owner} ${field} isn't valid.`);
 }
 
 async function crashReport(
