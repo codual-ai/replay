@@ -44,7 +44,7 @@ export function resolveTarget(elements: readonly ScreenElement[], target: Target
   );
 }
 
-/** The one element a person named, by its id, its label or the name it reads as. */
+/** The one element a user named, by its id, its label or the name it reads as. */
 export function resolveName(elements: readonly ScreenElement[], name: string): Resolution {
   return onlyOne(
     outermost(

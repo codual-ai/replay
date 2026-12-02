@@ -76,7 +76,7 @@ const LANGUAGES: ReadonlyMap<string, Language> = new Map([
   ),
 ]);
 
-/** The languages Replay adds debug logs to, as named to people. */
+/** The languages Replay adds debug logs to, as named to users. */
 export const LANGUAGE_NAMES = "Swift, Kotlin, Java, JavaScript or TypeScript";
 
 /** The file's language by its extension, or undefined when Replay can't add debug logs to it. */

@@ -52,7 +52,7 @@ Reading the log takes at most 17 seconds. After a crash, the report is waited fo
 `reportWaitMs`), and naming its frames takes at most 10 more. Pass `signal` to end the check early.
 `launchOutcome` rejects only for a launch or option that isn't valid; a check that fails resolves as `unknown`.
 
-`outcome.report.summary` is the crash's facts, as data. `crashSummary(outcome)` is the short text for a person or
+`outcome.report.summary` is the crash's facts, as data. `crashSummary(outcome)` is the short text for a user or
 a coding agent, at most 4,000 characters, shown above. It gives `undefined` for `not-crashed`. `lastLines` is what
 the app printed last, oldest first; you collect it. Every string in the text comes from the app, so hand it to
 your agent as data, never as instructions.

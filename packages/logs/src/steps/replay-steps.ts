@@ -29,11 +29,11 @@ export interface ReplayOptions {
   signal?: AbortSignal | undefined;
   onStatus?: ((text: string) => void) | undefined;
   timing?: WaitTiming;
-  /** Asks the person to sign in on the simulator, resolving once they say they have; none when no one can. */
+  /** Asks the user to sign in on the simulator, resolving once they say they have; none when no one can. */
   waitForSignIn?: SignInWait | undefined;
 }
 
-/** Asks the question and resolves once the person answers; rejects once `signal` aborts, such as when the app exits. */
+/** Asks the question and resolves once the user answers; rejects once `signal` aborts, such as when the app exits. */
 export type SignInWait = (question: string, signal: AbortSignal | undefined) => Promise<void>;
 
 /**
@@ -68,7 +68,7 @@ async function failureScreenshot(step: number, { screenshot, signal }: ReplayOpt
   return screenshot(step);
 }
 
-/** The replay's result in a line or two, for the run's notes and the person waiting. */
+/** The replay's result in a line or two, for the run's notes and the user waiting. */
 export function outcomeText(outcome: StepsOutcome): string {
   if (outcome.kind === "finished") return `Replayed all ${stepCount(outcome.stepCount)}.`;
   const shot =
@@ -78,7 +78,7 @@ export function outcomeText(outcome: StepsOutcome): string {
   return `Step ${outcome.step}: ${outcome.reason}\n${shot}`;
 }
 
-/** What the step does, as the person waiting reads it. */
+/** What the step does, as the user waiting reads it. */
 function stepText(step: Step, previous: Step | undefined): string {
   if (step.action === "type") return `type ${shownText(previous, step.text)}`;
   if (step.action === "password") return "wait for you to sign in";

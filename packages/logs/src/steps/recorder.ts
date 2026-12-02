@@ -15,13 +15,13 @@ export type RecordingEnd =
   | { kind: "done"; steps: Step[] }
   | { kind: "cut-short"; steps: Step[]; reason: string };
 
-/** How long recording waits for a named element: shorter than a replay, since the person can see the screen. */
+/** How long recording waits for a named element: shorter than a replay, since the user can see the screen. */
 const RECORD_TIMING: WaitTiming = { intervalMs: 250, limitMs: 5_000 };
 
 /**
  * Does each command from the queue on the app's screen and records the taps, typing and swipes that worked,
  * by what they acted on, until `done` or `signal` aborts. A command that fails is answered and not recorded. While
- * the person signs in, from `sign-in` to `password`, nothing else is done and no screenshot is taken; a recording
+ * the user signs in, from `sign-in` to `password`, nothing else is done and no screenshot is taken; a recording
  * that ends meanwhile takes no more.
  */
 export async function recordSteps(
@@ -68,7 +68,7 @@ export async function recordSteps(
 }
 
 const SIGNING_IN =
-  "Ask the person to sign in on the simulator themselves: the password, submit, and any code it asks for. Send password once they're past sign-in; until then nothing else is done and no screenshot is taken.";
+  "Ask the user to sign in on the simulator themselves: the password, submit, and any code it asks for. Send password once they're past sign-in; until then nothing else is done and no screenshot is taken.";
 
 /** Why a command can't come now: only `password` ends signing in, and it comes only after `sign-in`. */
 const signInOrder = (isSigningIn: boolean) =>
@@ -131,7 +131,7 @@ async function planTyping(screen: AppScreen, text: string, context: Context): Pr
   };
 }
 
-/** The person signed in on the simulator themselves; the step only marks where, for replays to wait. */
+/** The user signed in on the simulator themselves; the step only marks where, for replays to wait. */
 const PASSWORD_STEP: Planned = {
   step: { action: "password" },
   act: async () => undefined,
@@ -186,7 +186,7 @@ interface Pointed {
 }
 
 /**
- * The element a person named, the target that finds it again, and whether it was confirmed; fails when the element
+ * The element a user named, the target that finds it again, and whether it was confirmed; fails when the element
  * (or the control holding it) is risky and `confirm` isn't set.
  */
 async function pointAt(

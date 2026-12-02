@@ -46,7 +46,7 @@ export async function replayLaunch(
   );
 }
 
-/** Waits for the person to sign in with screenshots paused; a stop meanwhile leaves them paused, so none shows it. */
+/** Waits for the user to sign in with screenshots paused; a stop meanwhile leaves them paused, so none shows it. */
 function withoutScreenshots(app: DrivenApp, waitForSignIn: SignInWait): SignInWait {
   return async (question, signal) => {
     const resume = await app.pauseScreenshots();

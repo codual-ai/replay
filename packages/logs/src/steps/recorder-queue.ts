@@ -6,7 +6,7 @@ interface QueuedCommand {
   answer(reply: Reply): void;
 }
 
-/** Hands commands from the person or agent to the recorder one at a time, and each answer back to its sender. */
+/** Hands commands from the user or agent to the recorder one at a time, and each answer back to its sender. */
 export interface RecorderQueue {
   /**
    * Sends a command and resolves with its answer; once the queue is closed, with the reason it closed. Aborting

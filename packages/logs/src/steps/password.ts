@@ -10,7 +10,7 @@ export const TYPING_REFUSALS: Readonly<Record<TypingRefusal, string>> = {
     "A return or tab moves on to the next field, which may be a password field, and Replay never types passwords. Type each field's text on its own, and leave out the return or tab.",
 };
 
-/** What the person does at a password step, while recording and on every replay. */
+/** What the user does at a password step, while recording and on every replay. */
 export const SIGN_IN_PROMPT = "Sign in on the simulator. When you're fully signed in, press Enter.";
 
 /**

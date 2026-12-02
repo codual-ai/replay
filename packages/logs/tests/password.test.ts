@@ -28,7 +28,7 @@ const typedTexts = (actions: ReturnType<typeof fakeScreen>["actions"]) =>
   actions.flatMap((action) => (action.kind === "type" ? [action.text] : []));
 
 describe("recording a sign-in", () => {
-  it("never types into a password field, and records only that the person signed in there", async () => {
+  it("never types into a password field, and records only that the user signed in there", async () => {
     const { queue, actions, ended, screenshots } = recording([app([email, secure, signIn])]);
     await queue.send({ kind: "tap", name: "secret", confirm: false });
     expect(await queue.send({ kind: "type", text: password })).toMatchObject({
@@ -49,7 +49,7 @@ describe("recording a sign-in", () => {
     expect(typedTexts(actions)).toEqual([]);
   });
 
-  it("does nothing else while the person signs in, and keeps screenshots paused if it ends meanwhile", async () => {
+  it("does nothing else while the user signs in, and keeps screenshots paused if it ends meanwhile", async () => {
     const { queue, actions, ended, screenshots } = recording([app([email, secure, signIn])]);
     expect(await queue.send({ kind: "password" })).toEqual({ ok: false, error: "Start signing in first." });
     await queue.send({ kind: "sign-in" });
@@ -113,7 +113,7 @@ describe("replaying a password step", () => {
   ];
   const noScreenshot = async () => ({ kind: "none" as const, reason: "" });
 
-  it("waits for the person to sign in on the simulator, then carries on, typing nothing itself", async () => {
+  it("waits for the user to sign in on the simulator, then carries on, typing nothing itself", async () => {
     const { screen, actions } = fakeScreen([[app([email, secure])]]);
     const questions: string[] = [];
     const outcome = await replaySteps(screen, steps, {

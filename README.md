@@ -184,7 +184,7 @@ aborted `signal` ends the wait for a crash report as a crash with no report.
 
 ### A crash summary for a coding agent
 
-`outcome.report.summary` is the crash's facts, as data. `crashSummary(outcome)` is the short text for a person or
+`outcome.report.summary` is the crash's facts, as data. `crashSummary(outcome)` is the short text for a user or
 an agent, safe to hand on:
 
 ```ts

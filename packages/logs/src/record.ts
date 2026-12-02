@@ -15,7 +15,7 @@ import { unifiedLogLine } from "./unified-log.js";
 export interface RecordOptions {
   /** Called with each tagged line as it arrives, so in arrival order; the saved run is in time order. */
   onLine?: (line: LogLine) => void;
-  /** Called with what Replay is doing, for the person waiting. */
+  /** Called with what Replay is doing, for the user waiting. */
   onStatus?: (text: string) => void;
   /** Ends the capture early; the lines so far are still saved. Before capturing starts, it stops the run instead. */
   signal?: AbortSignal;

@@ -10,7 +10,7 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 ### Added
 
 - Password steps: Replay never types or saves a password. `password` (`start_sign_in` and `password_step` over MCP)
-  marks where the person signs in on the simulator themselves; `replay run` pauses there, with no screenshots, until
+  marks where the user signs in on the simulator themselves; `replay run` pauses there, with no screenshots, until
   they press Enter, and a replay with no terminal stops there.
 - Text after a return or tab is never typed or saved, on any screen, since it could reach a password field: type
   each field's text on its own. A replay stops at a saved step that has such text, typing none of it. Text may

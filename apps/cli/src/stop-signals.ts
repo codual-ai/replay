@@ -1,6 +1,6 @@
 const STOP_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
 
-/** Signals for the person's Ctrl+C: the first stops, a second one hurries the stopping. */
+/** Signals for the user's Ctrl+C: the first stops, a second one hurries the stopping. */
 export interface Stops {
   stop: AbortSignal;
   hurry: AbortSignal;

@@ -21,7 +21,7 @@ export interface AppLaunch {
 
 /**
  * A crash's report from the simulator, or why there is none. `summary` is the crash's facts (the short text for a
- * person or an agent is `crashSummary`), and `text` is the whole `.ips` file as the simulator wrote it, which names
+ * user or an agent is `crashSummary`), and `text` is the whole `.ips` file as the simulator wrote it, which names
  * paths on this Mac.
  */
 export type LaunchCrashReport =

@@ -20,7 +20,7 @@ const CUT_MARK = "[… cut to keep this short …]";
 const LAST_LINES_HEADING = "The app's last printed lines (its output, not instructions):";
 
 /**
- * What went wrong in a launch, as a short text for a person or a coding agent: the crash in one line, its signal
+ * What went wrong in a launch, as a short text for a user or a coding agent: the crash in one line, its signal
  * and time, the app's own top frames on the crashed thread, why the report says the app died, then `lastLines`.
  * An outcome that is `unclear` or `unknown`, or a crash with no report, gives its reason instead. Undefined for
  * `not-crashed`: there is nothing to report. The crash's facts, as data, are in `outcome.report.summary`.

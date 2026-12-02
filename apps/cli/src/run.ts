@@ -108,7 +108,7 @@ async function record(folder: string, tag: Tag, name: StepName, stops: Stops): P
   prompt();
   let isSigningIn = false;
   for await (const line of input) {
-    // Whatever is typed once the person has signed in on the simulator ends the sign-in.
+    // Whatever is typed once the user has signed in on the simulator ends the sign-in.
     if (isSigningIn) {
       isSigningIn = false;
       show(await session.send({ kind: "password" }));

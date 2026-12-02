@@ -25,7 +25,7 @@ export type StepName = z.infer<typeof stepNameSchema>;
 const text = z.string().min(1).max(MAX_TEXT_LENGTH);
 
 /**
- * What a step acts on, as a person would point at it: its role, its label and id as the screen reads them, and the
+ * What a step acts on, as a user would point at it: its role, its label and id as the screen reads them, and the
  * title of the screen it was on. Never a position, so a step still finds its element when the layout moves.
  */
 const targetSchema = z
@@ -46,7 +46,7 @@ const tapSchema = z.strictObject({
   confirmed: z.literal(true).optional(),
 });
 const typeSchema = z.strictObject({ action: z.literal("type"), text });
-/** Where the person typed a password on the simulator themselves: Replay never sees, saves or types it. */
+/** Where the user typed a password on the simulator themselves: Replay never sees, saves or types it. */
 const passwordSchema = z.strictObject({ action: z.literal("password") });
 /** A swipe on an element, or on the whole screen when it names none. */
 const swipeSchema = z.strictObject({

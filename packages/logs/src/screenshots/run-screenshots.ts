@@ -72,7 +72,7 @@ export function runScreenshots(
     },
     /**
      * Takes no screenshots, once those being taken are done, until the returned `resume` is called: a password may
-     * show while the person signs in. Never resumed, as when the run stops meanwhile, it takes no end screenshot.
+     * show while the user signs in. Never resumed, as when the run stops meanwhile, it takes no end screenshot.
      */
     pause: async (): Promise<() => void> => {
       pauses++;

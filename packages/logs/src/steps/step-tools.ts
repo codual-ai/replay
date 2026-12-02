@@ -99,7 +99,7 @@ export function registerStepTools(server: McpServer, folder: string): void {
     "start_sign_in",
     {
       description:
-        "Starts a password step: ask the person to sign in on the simulator themselves (the password, submit, and any code it asks for), then call password_step. Replay never sees, saves or types a password, and takes no screenshot meanwhile.",
+        "Starts a password step: ask the user to sign in on the simulator themselves (the password, submit, and any code it asks for), then call password_step. Replay never sees, saves or types a password, and takes no screenshot meanwhile.",
       inputSchema: z.strictObject({}),
     },
     (_request, extra) => send({ kind: "sign-in" }, extra),
@@ -108,7 +108,7 @@ export function registerStepTools(server: McpServer, folder: string): void {
     "password_step",
     {
       description:
-        "Records the password step once the person is past sign-in; the next step is whatever comes after it. A replay over MCP stops at this step, so suggest starting the app already signed in.",
+        "Records the password step once the user is past sign-in; the next step is whatever comes after it. A replay over MCP stops at this step, so suggest starting the app already signed in.",
       inputSchema: z.strictObject({}),
     },
     (_request, extra) => send({ kind: "password" }, extra),
