@@ -9,6 +9,8 @@ export interface FakeReply {
   stdout?: string;
   stderr?: string;
   exitCode?: number;
+  /** Answers only the first this many matching calls; later ones get the next reply that matches. */
+  onlyFirst?: number;
   /** Keeps running this long after answering, as a hung tool would. */
   hangMs?: number;
   /** Written to stdout `laterMs` after `stdout`, as a tool that logs more later would. */
@@ -43,7 +45,10 @@ const dir = path.dirname(process.argv[1]);
 const call = [path.basename(process.argv[1]), ...process.argv.slice(2)];
 fs.appendFileSync(path.join(dir, "calls.log"), JSON.stringify(call) + "\\n");
 const replies = JSON.parse(fs.readFileSync(path.join(dir, "replies.json"), "utf8"));
-const reply = replies.find((candidate) => candidate.call.every((part, index) => call[index] === part)) || {};
+const calls = fs.readFileSync(path.join(dir, "calls.log"), "utf8").split("\\n").filter(Boolean).map((line) => JSON.parse(line));
+const matches = (made, candidate) => candidate.call.every((part, index) => made[index] === part);
+const answered = (candidate) => calls.filter((made) => matches(made, candidate)).length > candidate.onlyFirst;
+const reply = replies.find((candidate) => matches(call, candidate) && !answered(candidate)) || {};
 process.stdout.write(reply.stdout || "");
 if (reply.laterStdout) setTimeout(() => process.stdout.write(reply.laterStdout), reply.laterMs || 0);
 process.stderr.write(reply.stderr || "");

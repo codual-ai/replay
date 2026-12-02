@@ -27,3 +27,7 @@ export async function placeReport(
   await writeFile(file, `${text.slice(0, bodyStart)}\n${JSON.stringify(body)}\n`);
   return file;
 }
+
+/** The simulator's log, as `log show --style ndjson` prints it, from a fixture. */
+export const logFixture = (fixture: "voluntary-exit") =>
+  readFile(path.join(FIXTURES, `${fixture}.ndjson`), "utf8");

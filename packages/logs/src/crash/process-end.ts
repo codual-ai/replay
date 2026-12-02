@@ -1,12 +1,17 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import { parseJson } from "../json.js";
 import { toolOutput } from "../tool-output.js";
 
 const LOG_TIMEOUT_MS = 15_000;
+// The log is read just after the process ends, and the simulator can log its exit a moment later.
+const EXIT_WAIT_MS = 2_000;
+const EXIT_POLL_MS = 500;
 const BUNDLE_ID = /^[\w.-]+$/;
 // SpringBoard logs how each app process ended, such as `domain:signal(2) code:SIGTRAP(5)` for a crash, or
 // `domain:frontboard(10) code:force-quit(0xfbfbfbfb)` when quit, or `domain:exit(1) code:0` on a normal exit; a
-// redacted status reads `<private>`.
+// redacted status reads `<private>`, and an app that quits on its own may log `<RBSProcessExitContext| voluntary>` with no status.
+const VOLUNTARY = "<RBSProcessExitContext| voluntary>";
 const EXIT_STATUS = /status:<RBSProcessExitStatus\| domain:(\w+)\(\d+\) code:([\w-]+)(?:\(\w+\))?>/;
 /** Signals an app dies of when it crashes, rather than when it is quit or killed. */
 const CRASH_SIGNALS: ReadonlySet<string> = new Set([
@@ -46,23 +51,36 @@ export async function processEnd(
   const predicate = `subsystem == "com.apple.FrontBoard" AND eventMessage CONTAINS "<${bundleId}>:${pid}] Process exited"`;
   const start = `@${Math.floor(launchedAt / 1000)}`;
   const args = ["simctl", "spawn", udid, "log", "show", "--style", "ndjson", "--start", start];
-  const lines = await toolOutput("xcrun", [...args, "--predicate", predicate], {
-    timeoutMs: LOG_TIMEOUT_MS,
-    signal,
-  });
-  // The query matches only the process's exit, so any event is it.
-  for (const line of lines) {
-    const message = eventSchema.safeParse(parseJson(line)).data?.eventMessage;
-    if (message === undefined) continue;
-    return endFrom(message);
+  const deadline = Date.now() + EXIT_WAIT_MS;
+  for (;;) {
+    const lines = await toolOutput("xcrun", [...args, "--predicate", predicate], {
+      timeoutMs: LOG_TIMEOUT_MS,
+      signal,
+    });
+    const message = exitMessage(lines);
+    if (message !== undefined) return endFrom(message);
+    if (Date.now() >= deadline) return UNSAID;
+    await delay(EXIT_POLL_MS, undefined, signal === undefined ? {} : { signal });
   }
-  return UNSAID;
 }
 
-/** Crashed for a crash signal, not crashed for a known normal exit, and unknown for any other status. */
+/** The process's exit message: the query matches only the exit, so any event is it. */
+function exitMessage(lines: readonly string[]): string | undefined {
+  for (const line of lines) {
+    const message = eventSchema.safeParse(parseJson(line)).data?.eventMessage;
+    if (message !== undefined) return message;
+  }
+  return undefined;
+}
+
+/**
+ * Crashed for a crash signal, not crashed for a known normal exit or an explicitly voluntary one, and unknown for
+ * anything else.
+ */
 function endFrom(message: string): ProcessEnd {
   const [, domain, code] = EXIT_STATUS.exec(message) ?? [];
-  if (domain === undefined || code === undefined) return UNSAID;
+  if (domain === undefined || code === undefined)
+    return message.includes(VOLUNTARY) ? { kind: "not-crashed" } : UNSAID;
   if (domain === "signal" && CRASH_SIGNALS.has(code)) return { kind: "crashed", signal: code };
   if (NORMAL_EXITS.has(`${domain}:${code}`)) return { kind: "not-crashed" };
   return {

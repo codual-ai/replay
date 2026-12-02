@@ -6,7 +6,7 @@ import { MAX_REPORT_BYTES, readCrashReport } from "../src/crash/crash-report.js"
 import { crashSummary, type Symbolicate } from "../src/crash/crash-summary.js";
 import { findCrashReport, waitForCrashReport } from "../src/crash/find-crash-report.js";
 import { type CrashReport, outcomeLine } from "../src/run-outcome.js";
-import { FIXTURE_CRASH, placeReport } from "./helpers/crash-reports.js";
+import { FIXTURE_CRASH, logFixture, placeReport } from "./helpers/crash-reports.js";
 import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
 
 const APP_PATH = "/build/Shop.app";
@@ -199,6 +199,35 @@ describe("deciding how the app's run ended", () => {
     }
     await fakeTools([{ call: logShow, stdout: `${status("domain:exit(1) code:0")}\n` }]);
     expect(await appOutcome(quitApp, {})).toEqual({ kind: "decided", outcome: { kind: "exited" } });
+  });
+
+  it("calls an app that quit on its own exited only when the log says the exit was voluntary", async () => {
+    const voluntary = await logFixture("voluntary-exit");
+    await fakeTools([{ call: logShow, stdout: voluntary }]);
+    expect(await appOutcome(quitApp, {})).toEqual({ kind: "decided", outcome: { kind: "exited" } });
+    const unsaid = voluntary.replace("voluntary", "specific");
+    await fakeTools([{ call: logShow, stdout: unsaid }]);
+    expect(await appOutcome(quitApp, {})).toEqual({
+      kind: "decided",
+      outcome: { kind: "unknown", reason: "the simulator's log doesn't say how the app's process ended" },
+    });
+  });
+
+  it("reads the log again for a moment when the exit isn't logged yet, then says it doesn't know", async () => {
+    const voluntary = await logFixture("voluntary-exit");
+    await fakeTools([
+      { call: logShow, stdout: "", onlyFirst: 1 },
+      { call: logShow, stdout: voluntary },
+    ]);
+    expect(await appOutcome(quitApp, {})).toEqual({ kind: "decided", outcome: { kind: "exited" } });
+    const calls = await fakeTools([{ call: logShow, stdout: "" }]);
+    const startedAt = Date.now();
+    expect(await appOutcome(quitApp, {})).toEqual({
+      kind: "decided",
+      outcome: { kind: "unknown", reason: "the simulator's log doesn't say how the app's process ended" },
+    });
+    expect(Date.now() - startedAt).toBeLessThan(5_000);
+    expect((await calls()).length).toBeGreaterThan(1);
   });
 
   it("doesn't call a quit app exited when stopped while reading the simulator's log", async () => {

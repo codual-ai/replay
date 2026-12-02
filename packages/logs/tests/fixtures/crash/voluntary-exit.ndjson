@@ -1,0 +1,1 @@
+{"timestamp":"2026-11-29 12:00:05.120000-0800","messageType":"Default","subsystem":"com.apple.FrontBoard","category":"Process","processImagePath":"/Library/Developer/CoreSimulator/Volumes/iOS/System/Library/CoreServices/SpringBoard.app/SpringBoard","eventMessage":"[app<com.example.shop>:4242] Process exited: <RBSProcessExitContext| voluntary>."}
