@@ -131,7 +131,7 @@ describe("capturing a crash", () => {
     await expect(readFile(stale)).rejects.toThrow("ENOENT");
   });
 
-  it("ends as timed out after a check, and unchecked when stopped, while the app still runs", async () => {
+  it("ends as timed out, or stopped, after a check, while the app still runs", async () => {
     const { folder, replies } = await buildableApp();
     const forceQuit = "domain:frontboard(10) code:force-quit(0xfbfbfbfb)";
     await fakeTools([...replies, ...quittingApp(forceQuit, { hangMs: 60_000 })]);
@@ -140,10 +140,9 @@ describe("capturing a crash", () => {
     const onStatus = (text: string) => {
       if (text.startsWith("Showing lines")) stop.abort();
     };
-    expect((await recordLaunch(folder, tag, { signal: stop.signal, onStatus })).outcome).toEqual({
-      kind: "unknown",
-      reason: "Replay was stopped before checking for a crash",
-    });
+    const stopped = await recordLaunch(folder, tag, { signal: stop.signal, onStatus });
+    expect(stopped.outcome).toEqual({ kind: "stopped" });
+    expect(formatForAgent(folder, stopped)).not.toMatch(/crash/i);
   });
 
   it("checks for a crash when simctl names the app's process only as Replay stops it", async () => {

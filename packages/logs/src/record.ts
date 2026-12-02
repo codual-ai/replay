@@ -130,8 +130,9 @@ async function launchAndCapture<T>(
       bundleId: built.bundleId,
       appPath: built.appPath,
     };
-    // Stopping, or stopping in a hurry, ends the crash check too.
-    const outcome = await appOutcome(appRun, { signal: anySignal(signal, options.hurry), onStatus });
+    // A stop that ended capturing still lets the crash be checked; a stop during the check, or hurrying, ends it.
+    const checkSignal = signal?.aborted ? options.hurry : anySignal(signal, options.hurry);
+    const outcome = await appOutcome(appRun, { signal: checkSignal, onStatus });
     const run = await lines.save(folder, tag, (id) => savedOutcome(folder, id, outcome));
     await screenshots.save(folder, run.id);
     return { run, result };
