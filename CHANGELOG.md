@@ -26,6 +26,10 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 - `replay compare <runA> <runB>` and the agent's `compare_runs`: what changed between two runs, lines paired by
   label rather than position, with `--markdown` for a pull request.
 
+### Changed
+
+- Runs apps with `@codual/runner` 0.3.0.
+
 ### Fixed
 
 - Screenshots (`.replay/screenshots`) and comparison pictures (`.replay/compare`) are kept out of git, as runs are.
