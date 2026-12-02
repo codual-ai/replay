@@ -1,4 +1,4 @@
-import { mkdir, open, readdir, readFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { hasCode } from "./has-code.js";
@@ -69,6 +69,7 @@ export async function saveRun(
   end: RunEnd = async () => ({}),
 ): Promise<Run> {
   await mkdir(runsFolder(folder), { recursive: true });
+  await keepOutOfGit(runsFolder(folder));
   const merged = mergeByTime(lines);
   for (let attempt = 0; attempt < MAX_SAVE_ATTEMPTS; attempt++) {
     const id = Math.max(0, ...(await runIds(folder))) + 1;
@@ -93,6 +94,16 @@ export async function saveRun(
     }
   }
   throw new Error("Couldn't save the run: too many runs were saving at once.");
+}
+
+/**
+ * Keeps runs out of git, since a crash report names the Mac's user in its paths; saved steps, in `.replay/steps`,
+ * stay committable. A `.gitignore` already there is left as it is.
+ */
+async function keepOutOfGit(runs: string): Promise<void> {
+  await writeFile(path.join(runs, ".gitignore"), "*\n", { flag: "wx" }).catch((error: unknown) => {
+    if (!hasCode(error, "EEXIST")) throw error;
+  });
 }
 
 /** The folder's saved runs, oldest first, for one tag or all of them; a file that can't be read is listed as such. */

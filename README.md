@@ -7,7 +7,7 @@ Your coding agent's debug loop for mobile apps: tagged logs from the running app
 Tag the log lines for a task, such as `print("[TASK-123] cart total: \(total)")` or
 `logger.info("[TASK-123] paid")`. Replay builds your iOS app, launches it on Codual's own simulator and shows only
 the lines holding `[TASK-123]`, from `print()` and from `Logger`, `os_log` and `NSLog`, as they arrive. Each capture
-is saved as a numbered run in `.replay/runs`, in time order. A time marked `~` is when Replay read the line, not
+is saved as a numbered run in `.replay/runs`, in time order, and kept out of git. A time marked `~` is when Replay read the line, not
 when it was logged: always for `print()`, whose output carries no time, so its order against log lines can be off by
 a moment, and your coding agent can read runs, or start one, over MCP,
 so nobody copies logs by hand.
