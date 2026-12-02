@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { isPasswordField } from "../src/steps/password.js";
 import { recordSteps } from "../src/steps/recorder.js";
 import { recorderQueue } from "../src/steps/recorder-queue.js";
 import { replaySteps } from "../src/steps/replay-steps.js";
@@ -27,15 +26,6 @@ function recording(screen: Parameters<typeof fakeScreen>[0][number]) {
 
 const typedTexts = (actions: ReturnType<typeof fakeScreen>["actions"]) =>
   actions.flatMap((action) => (action.kind === "type" ? [action.text] : []));
-
-describe("password fields", () => {
-  it("are known by their element type alone, whatever their label", () => {
-    expect(isPasswordField(secure)).toBe(true);
-    expect(isPasswordField({ role: "secureTextField" })).toBe(true);
-    expect(isPasswordField({ role: "textField" })).toBe(false);
-    expect(isPasswordField(email)).toBe(false);
-  });
-});
 
 describe("recording a sign-in", () => {
   it("never types into a password field, and records only that the person signed in there", async () => {
@@ -88,6 +78,18 @@ describe("recording a sign-in", () => {
     });
   });
 
+  it("refuses text after a return or tab even with no password field in sight, saying why", async () => {
+    const { queue, actions } = recording([app([email, signIn])]);
+    await queue.send({ kind: "tap", name: "Email", confirm: false });
+    for (const text of [`tester@example.com\n${password}`, `tester@example.com\t${password}`])
+      expect(await queue.send({ kind: "type", text })).toEqual({
+        ok: false,
+        error: expect.stringContaining("return or tab"),
+      });
+    expect(await queue.send({ kind: "type", text: "tester@example.com\n" })).toMatchObject({ ok: true });
+    expect(typedTexts(actions)).toEqual(["tester@example.com\n"]);
+  });
+
   it("saves the text typed into a plain field just tapped", async () => {
     const { queue, ended } = recording([app([email, secure])]);
     await queue.send({ kind: "tap", name: "Email", confirm: false });
@@ -124,7 +126,7 @@ describe("replaying a password step", () => {
     });
     expect(outcome).toEqual({ kind: "finished", stepCount: 3 });
     expect(questions).toEqual([
-      "Step 2: Sign in on the simulator yourself: the password, submit, and any code it asks for. Then press Enter here to continue.",
+      "Step 2: Sign in on the simulator. When you're fully signed in, press Enter.",
     ]);
     expect(actions.map((action) => action.kind)).toEqual(["tap", "tap"]);
   });
@@ -175,5 +177,47 @@ describe("replaying a password step", () => {
     expect(statuses).toContain("Step 2: type text that may be a password");
     expect(JSON.stringify({ outcome, statuses })).not.toContain(password);
     expect(typedTexts(actions)).toEqual([]);
+  });
+
+  it("never types saved text after a tap on a password field, even once that field has gone", async () => {
+    const { screen, actions } = fakeScreen([[app([email, secure])]], [[app([email, signIn])]]);
+    const older: Step[] = [tapSecret, { action: "type", text: password }];
+    const outcome = await replaySteps(screen, older, { screenshot: noScreenshot, timing: QUICK });
+    expect(outcome).toMatchObject({
+      kind: "failed",
+      step: 2,
+      reason: expect.stringContaining("password field"),
+    });
+    expect(typedTexts(actions)).toEqual([]);
+  });
+
+  it("stops at older saved text after a return or tab, typing none of it, whatever the screen", async () => {
+    const { screen, actions } = fakeScreen([[app([email, signIn])]]);
+    const tapEmail: Step = { action: "tap", target: { role: "textField", label: "Email", id: "email" } };
+    const older: Step[] = [tapEmail, { action: "type", text: `tester@example.com\n${password}` }, tapEmail];
+    const statuses: string[] = [];
+    const outcome = await replaySteps(screen, older, {
+      screenshot: noScreenshot,
+      timing: QUICK,
+      onStatus: (text) => statuses.push(text),
+    });
+    expect(outcome).toEqual({
+      kind: "failed",
+      step: 2,
+      reason: expect.stringContaining("return or tab"),
+      screenshot: { kind: "none", reason: "" },
+    });
+    expect(JSON.stringify({ outcome, statuses })).not.toContain(password);
+    expect(actions.map((action) => action.kind)).toEqual(["tap"]);
+  });
+
+  it("still types saved text that ends with a return when no password field is on screen", async () => {
+    const { screen, actions } = fakeScreen([[app([email, signIn])]]);
+    const steps: Step[] = [{ action: "type", text: "milk\n" }];
+    expect(await replaySteps(screen, steps, { screenshot: noScreenshot, timing: QUICK })).toEqual({
+      kind: "finished",
+      stepCount: 1,
+    });
+    expect(typedTexts(actions)).toEqual(["milk\n"]);
   });
 });

@@ -59,7 +59,8 @@ not where. Your coding agent does the same over MCP: `start_recording(tag, name)
 
 The steps are saved as `.replay/steps/deck-bug.json`, a short file to commit with the bug: each tap names the
 element's role, label and id, and the title of the screen it was on, never a position. Typed text is saved as
-written, so Replay never types into a password field.
+written, so Replay never types into a password field, nor text after a return or tab, which would move on to the
+next field: type each field's text on its own. A replay stops at a saved step that does.
 
 ### Signing in
 
@@ -70,7 +71,7 @@ the next step is whatever comes after sign-in. No screenshot is taken meanwhile,
 replay, `replay run` pauses at that step, again with no screenshots, until you sign in and press Enter:
 
 ```text
-Step 2: Sign in on the simulator yourself: the password, submit, and any code it asks for. Then press Enter here to continue.
+Step 2: Sign in on the simulator. When you're fully signed in, press Enter.
 ```
 
 Without a terminal to ask in, such as `run_and_collect`, the replay stops at that step instead, so start the app

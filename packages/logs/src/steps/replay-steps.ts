@@ -1,8 +1,8 @@
-import type { ScreenElement } from "@codual/runner";
+import type { ScreenElement, TypingRefusal } from "@codual/runner";
 import type { AppScreen } from "../app-screen.js";
 import { errorText } from "../error-text.js";
 import { swipeOn, tapOn, wholeScreen } from "./gestures.js";
-import { mayTypeText, SIGN_IN_PROMPT, shownText } from "./password.js";
+import { SIGN_IN_PROMPT, shownText, typingRefusal } from "./password.js";
 import { riskyPhrase } from "./risky.js";
 import { type Step, stepCount, type Target } from "./step-file.js";
 import { holdersOf, resolveTarget, targetText } from "./target.js";
@@ -114,10 +114,15 @@ async function doStep(
   if (!(await waitForStillScreen(screen, timing, signal)))
     return `the screen was still changing after ${timing.limitMs / 1000} s, so Replay didn't ${step.action}.`;
   const elements = await screen.describeScreen();
-  if (step.action === "swipe") await swipeOn(screen, wholeScreen(elements), step.direction);
-  // A recording never saves text where a password goes; a steps file edited by hand doesn't get it typed either.
-  else if (!mayTypeText(elements, previous, step.text)) return SAVED_PASSWORD_TEXT;
-  else await screen.typeText(step.text);
+  if (step.action === "swipe") {
+    await swipeOn(screen, wholeScreen(elements), step.direction);
+    return undefined;
+  }
+  // A recording never saves text a password could be in; a steps file edited by hand, or saved by an older Replay,
+  // doesn't get it typed either.
+  const refusal = typingRefusal(elements, previous, step.text);
+  if (refusal !== undefined) return SAVED_TEXT_REFUSALS[refusal];
+  await screen.typeText(step.text);
   return undefined;
 }
 
@@ -141,8 +146,12 @@ async function actOn(
   return undefined;
 }
 
-const SAVED_PASSWORD_TEXT =
-  "this step types saved text where a password field is, and Replay never types passwords; record it again with a password step.";
+const SAVED_TEXT_REFUSALS: Readonly<Record<TypingRefusal, string>> = {
+  "password-field":
+    "this step types saved text where a password field is, and Replay never types passwords; record it again with a password step.",
+  "field-hop":
+    "this step types saved text with a return or tab that could move it on to a password field, and Replay never types passwords; record it again, typing each field's text on its own.",
+};
 const NO_ONE_TO_TYPE_PASSWORD =
   "this step needs you to sign in, and Replay never types passwords. Replay these steps with replay run in a terminal to sign in yourself, or start the app already signed in.";
 

@@ -2,7 +2,7 @@ import { formatScreen, type ScreenElement } from "@codual/runner";
 import type { AppScreen, DrivenApp } from "../app-screen.js";
 import { errorText } from "../error-text.js";
 import { swipeOn, tapOn, wholeScreen } from "./gestures.js";
-import { mayTypeText, PASSWORD_FIELD_REFUSAL } from "./password.js";
+import { TYPING_REFUSALS, typingRefusal } from "./password.js";
 import type { RecordCommand } from "./record-command.js";
 import type { RecorderQueue } from "./recorder-queue.js";
 import { riskyPhrase } from "./risky.js";
@@ -122,8 +122,8 @@ function plan(
 
 async function planTyping(screen: AppScreen, text: string, context: Context): Promise<Planned> {
   await waitForStill(screen, context, "nothing was typed");
-  if (!mayTypeText(await screen.describeScreen(), context.previous, text))
-    throw new Error(PASSWORD_FIELD_REFUSAL);
+  const refusal = typingRefusal(await screen.describeScreen(), context.previous, text);
+  if (refusal !== undefined) throw new Error(TYPING_REFUSALS[refusal]);
   return {
     step: { action: "type", text },
     act: () => screen.typeText(text),

@@ -3,8 +3,8 @@ import { DIRECTIONS, type Direction, type RecordCommand } from "@codual/replay-l
 export const RECORD_HELP = `Commands, one per line:
   tap <name>              Tap the element with this label or id, and record it.
   tap --confirm <name>    Tap a risky element (delete, pay, send, sign out…) and record that you meant it.
-  type <text>             Type into the focused field, and record it; never a password.
-  password                Sign in on the simulator yourself (password, submit, any code), then press Enter.
+  type <text>             Type into the focused field, and record it; never a password, nor text after a return or tab.
+  password                Sign in on the simulator yourself. When you're fully signed in, press Enter.
                           Recorded as a password step: replays pause there for you to sign in again.
   swipe <up|down|left|right> [name]
                           Swipe on the element, or on the whole screen; --confirm goes before the direction.

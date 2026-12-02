@@ -90,7 +90,7 @@ export function registerStepTools(server: McpServer, folder: string): void {
     "type_text",
     {
       description:
-        "Types into the focused field on the recording's screen, and records it as written. Refused for a password field: use password_step.",
+        "Types into the focused field on the recording's screen, and records it as written. Refused for a password field (use password_step) and for text after a return or tab, which could reach one.",
       inputSchema: z.strictObject({ text: z.string().min(1) }),
     },
     ({ text }, extra) => send({ kind: "type", text }, extra),

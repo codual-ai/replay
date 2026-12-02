@@ -10,6 +10,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - Password steps: Replay never types or saves a password. `password` (`start_sign_in` and `password_step` over MCP)
   marks where the person signs in on the simulator themselves; `replay run` pauses there, with no screenshots, until
   they press Enter, and a replay with no terminal stops there.
+- Text after a return or tab is never typed or saved, on any screen, since it could reach a password field: type
+  each field's text on its own. A replay stops at a saved step that has such text, typing none of it. Text may
+  still end with a return, except beside a password field.
 - `replay logs <tag> [folder]`: builds and launches the iOS app on Replay's own simulator, shows the lines holding
   `[tag]` from `print()` and the unified log as they come, and saves them in time order as a numbered run in
   `.replay/runs`.
@@ -20,3 +23,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
   the code exactly as it was.
 - `replay compare <runA> <runB>` and the agent's `compare_runs`: what changed between two runs, lines paired by
   label rather than position, with `--markdown` for a pull request.
+
+### Changed
+
+- `@codual/runner` 0.2.0: Replay uses the runner's sign-in checks, shared by Codual's tools, in place of its own
+  copy. Xcode no longer saves the terminal's environment when the runner's UI-test helper is built or run.

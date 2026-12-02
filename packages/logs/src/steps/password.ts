@@ -1,48 +1,45 @@
-import { allElements, type ScreenElement } from "@codual/runner";
+import { checkTyping, isPasswordField, type ScreenElement, type TypingRefusal } from "@codual/runner";
 import type { Step } from "./step-file.js";
 import { resolveTarget } from "./target.js";
 
-/** Replay never types or saves text where a password may go. */
-export const PASSWORD_FIELD_REFUSAL =
-  "That's a password field, and Replay never types or saves passwords. Send password (start_sign_in over MCP) and sign in on the simulator yourself.";
+/** Why text is refused while recording, and what to do instead. */
+export const TYPING_REFUSALS: Readonly<Record<TypingRefusal, string>> = {
+  "password-field":
+    "That's a password field, and Replay never types or saves passwords. Send password (start_sign_in over MCP) and sign in on the simulator yourself.",
+  "field-hop":
+    "A return or tab moves on to the next field, which may be a password field, and Replay never types passwords. Type each field's text on its own, and leave out the return or tab.",
+};
 
 /** What the person does at a password step, while recording and on every replay. */
-export const SIGN_IN_PROMPT =
-  "Sign in on the simulator yourself: the password, submit, and any code it asks for. Then press Enter here to continue.";
-
-const PASSWORD_ROLE = "secureTextField";
-const TEXT_FIELD_ROLES: ReadonlySet<string> = new Set(["textField", "textView", "searchField"]);
-/** Return or tab moves focus to the next field, so typing them could reach a password field. */
-const FIELD_HOP = /[\n\r\t]/;
-
-/** A secure text field, known by its element type alone, whatever its label says. */
-export const isPasswordField = ({ role }: { role: string }) => role === PASSWORD_ROLE;
-
-/** Text typed straight after tapping a plain text field, so it can't be going into a password field. */
-function isAfterPlainField(
-  previous: Step | undefined,
-  text: string,
-): previous is Extract<Step, { action: "tap" }> {
-  return previous?.action === "tap" && TEXT_FIELD_ROLES.has(previous.target.role) && !FIELD_HOP.test(text);
-}
+export const SIGN_IN_PROMPT = "Sign in on the simulator. When you're fully signed in, press Enter.";
 
 /**
- * Whether text may be typed and saved as written: never into a password field just tapped, and, while one is on
- * screen, only straight after tapping a plain text field still on this screen.
+ * Why text may not be typed and saved as written; undefined when it may. Never into a password field just tapped,
+ * never with text after a return or tab, and, while a password field is on screen, only straight after tapping a
+ * plain text field still on this screen.
  */
-export function mayTypeText(
+export function typingRefusal(
   elements: readonly ScreenElement[],
   previous: Step | undefined,
   text: string,
-): boolean {
-  if (previous?.action === "tap" && isPasswordField(previous.target)) return false;
-  if (!allElements(elements).some(isPasswordField)) return true;
-  if (!isAfterPlainField(previous, text)) return false;
-  const found = resolveTarget(elements, previous.target);
-  return found.kind === "found" && !isPasswordField(found.element);
+): TypingRefusal | undefined {
+  if (previous?.action !== "tap") return checkTyping(text, elements);
+  // The saved target says what was tapped even once the field itself has gone.
+  if (isPasswordField(previous.target)) return "password-field";
+  const tapped = resolveTarget(elements, previous.target);
+  return checkTyping(text, elements, tapped.kind === "found" ? { into: tapped.element } : {});
 }
 
-/** Saved text as shown while replaying: hidden unless it plainly went into a plain text field, as older steps may hold
- * a password. */
-export const shownText = (previous: Step | undefined, text: string) =>
-  isAfterPlainField(previous, text) ? JSON.stringify(text) : "text that may be a password";
+const HIDDEN_TEXT = "text that may be a password";
+const PASSWORD_FIELD: ScreenElement = { role: "secureTextField", frame: [0, 0, 0, 0], children: [] };
+
+/**
+ * Saved text as shown while replaying, before the screen is read: hidden unless it could be typed even beside a
+ * password field, as older steps may hold a password.
+ */
+export function shownText(previous: Step | undefined, text: string): string {
+  if (previous?.action !== "tap") return HIDDEN_TEXT;
+  const tapped: ScreenElement = { ...PASSWORD_FIELD, role: previous.target.role };
+  const refusal = checkTyping(text, [tapped, PASSWORD_FIELD], { into: tapped });
+  return refusal === undefined ? JSON.stringify(text) : HIDDEN_TEXT;
+}

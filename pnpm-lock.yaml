@@ -36,8 +36,8 @@ importers:
   packages/logs:
     dependencies:
       '@codual/runner':
-        specifier: 0.1.0
-        version: 0.1.0
+        specifier: 0.2.0
+        version: 0.2.0
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(zod@4.6.7)
@@ -112,8 +112,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@codual/runner@0.1.0':
-    resolution: {integrity: sha512-9ZKhkmbdRH8XYZ6AZ/aF5adrQxhjG5SXCHHJtuTLlVfP0kFmxrPFN7FVd4vR45jDqW43aR3Um4Me1ERicUlhzA==}
+  '@codual/runner@0.2.0':
+    resolution: {integrity: sha512-jjiU9tjgLl6mD8fWPxS9O4P2XOvuWPFhfa1EpIUdQ2OuldF3g/H7KgIY0UswuiqN3sl2XaZvxW7PZcPHJu9rTQ==}
     engines: {node: '>=22.12'}
 
   '@hono/node-server@2.1.11':
@@ -924,7 +924,7 @@ snapshots:
   '@biomejs/cli-win32-x64@2.6.4':
     optional: true
 
-  '@codual/runner@0.1.0':
+  '@codual/runner@0.2.0':
     dependencies:
       zod: 4.6.7
 
