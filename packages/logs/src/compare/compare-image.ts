@@ -2,6 +2,7 @@ import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
 import { hasCode } from "../has-code.js";
+import { keepOutOfGit } from "../keep-out-of-git.js";
 import { sideBySide } from "../screenshots/layout.js";
 import { encodePng, type Image, readPngFile } from "../screenshots/png.js";
 import { MOMENTS, type Moment, screenshotFile } from "../screenshots/run-screenshots.js";
@@ -34,6 +35,7 @@ export async function compareImage(folder: string, before: number, after: number
   const name = `${before}-${after}.png`;
   try {
     const file = path.join(await replaySubfolderInside(folder, COMPARE_FOLDER), name);
+    await keepOutOfGit(folder);
     // A link, or an image left by an earlier comparison, would otherwise stay in its place.
     await rm(file, { force: true });
     const composed = await compose(folder, before, after);
