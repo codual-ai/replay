@@ -16,7 +16,7 @@ export async function tryLock(lock: string): Promise<(() => Promise<void>) | und
   const isClaimed = await claim(lock);
   if (isClaimed) return release;
   const owner = await readOwner(lock);
-  if (!isGone(owner)) return undefined;
+  if (!isLockStale(owner)) return undefined;
   await removeStaleLock(lock, owner);
   const isReclaimed = await claim(lock);
   return isReclaimed ? release : undefined;
@@ -62,7 +62,7 @@ async function readOwner(lock: string): Promise<string> {
   }
 }
 
-function isGone(owner: string): boolean {
+function isLockStale(owner: string): boolean {
   return PID.test(owner) && !isRunning(Number(owner));
 }
 
