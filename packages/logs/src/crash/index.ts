@@ -6,3 +6,5 @@ export {
   type LaunchOutcomeOptions,
   launchOutcome,
 } from "./launch-outcome.js";
+export { redacted } from "./redacted.js";
+export { type CrashReportTextOptions, crashReportText } from "./report-text.js";

@@ -41,8 +41,7 @@ export const crashReportFile = (id: number) => `.replay/runs/${id}/${CRASH_REPOR
  * or `Couldn't tell whether the app crashed. …`, each followed by the reason, a sentence of its own.
  */
 export function outcomeLine(id: number, outcome: RunOutcome | undefined): string | undefined {
-  if (outcome?.kind === "unknown") return `Crash not checked. ${outcome.reason}`;
-  if (outcome?.kind === "unclear") return `Couldn't tell whether the app crashed. ${outcome.reason}`;
+  if (outcome?.kind === "unknown" || outcome?.kind === "unclear") return undecidedLine(outcome);
   if (outcome?.kind !== "crashed") return undefined;
   const { report } = outcome;
   if (report.kind === "not-found") return report.reason;
@@ -50,6 +49,11 @@ export function outcomeLine(id: number, outcome: RunOutcome | undefined): string
   const saved =
     report.kind === "saved" ? `Crash report saved with run ${id}.` : "The crash report wasn't saved.";
   return `${crashLine(report.summary)} ${saved}`;
+}
+
+/** A check that didn't settle whether the app crashed, in one line ending with its reason. */
+export function undecidedLine({ kind, reason }: { kind: "unknown" | "unclear"; reason: string }): string {
+  return `${kind === "unknown" ? "Crash not checked." : "Couldn't tell whether the app crashed."} ${reason}`;
 }
 
 /** A crash in one line: `The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42).` */
@@ -63,11 +67,14 @@ export function outcomeDetails(id: number, outcome: RunOutcome | undefined): str
   if (line === undefined) return [];
   if (outcome?.kind !== "crashed") return [line];
   const { report, signal } = outcome;
-  if (report.kind === "not-found") return [line, `Signal: ${signal}.`];
+  if (report.kind === "not-found") return [line, signalLine(signal)];
   const where = report.kind === "saved" ? ` Report: ${crashReportFile(id)}.` : "";
-  return [
-    line,
-    `Signal: ${signal}, at ${report.summary.time}.${where}`,
-    ...report.summary.frames.map((frame) => `  at ${frame}`),
-  ];
+  return [line, `${signalLine(signal, report.summary.time)}${where}`, ...frameLines(report.summary)];
 }
+
+/** `Signal: SIGSEGV, at 2026-11-29 12:00:00 -0800.`, or the signal alone when no report gave the time. */
+export const signalLine = (signal: string, time?: string) =>
+  `Signal: ${signal}${time === undefined ? "" : `, at ${time}`}.`;
+
+/** The app's top frames on the crashed thread, one to a line. */
+export const frameLines = ({ frames }: CrashSummary) => frames.map((frame) => `  at ${frame}`);

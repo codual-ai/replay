@@ -60,10 +60,15 @@ export async function readCrashReport(file: string): Promise<CrashReportFile> {
 
 /** The report's fields after its header line; unknown fields are passed over. */
 function parseCrashReport(text: string): ReportBody {
-  const bodyStart = text.indexOf("\n");
-  const parsed = bodySchema.safeParse(bodyStart === -1 ? undefined : parseJson(text.slice(bodyStart + 1)));
+  const parsed = bodySchema.safeParse(reportBodyJson(text));
   if (!parsed.success) throw new Error("The file isn't a crash report Replay can read.");
   return parsed.data;
+}
+
+/** What follows a report's header line, as JSON; undefined when the text has no such line or it isn't JSON. */
+export function reportBodyJson(text: string): unknown {
+  const bodyStart = text.indexOf("\n");
+  return bodyStart === -1 ? undefined : parseJson(text.slice(bodyStart + 1));
 }
 
 async function readStart(file: string, maxBytes: number): Promise<Buffer> {

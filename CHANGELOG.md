@@ -26,6 +26,9 @@ and versions follow [Semantic Versioning](https://semver.org/).
 - `@codual/replay-logs/crash`: `launchOutcome` tells another tool whether an app it launched on a simulator crashed,
   with the crash report's summary and text, and `crashLine` puts a summary in one line. It is the check Replay runs
   after its own launches, and loads none of the recorder, the steps or the MCP tools.
+- `crashReportText`, on the same entry: a launch's outcome as a short text for a coding agent, with the app's top
+  frames, why it died and its last printed lines, at most 4,000 characters, with home folders written as `~` and
+  the secrets you list as `[secret]`. `redacted` does that hiding for any other text.
 
 ### Changed
 

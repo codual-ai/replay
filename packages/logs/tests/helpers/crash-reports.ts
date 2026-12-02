@@ -13,12 +13,12 @@ export const FIXTURE_CRASH = {
   exitedAt: Date.parse("2026-11-29T20:00:10Z"),
 };
 
-/** Writes the fixture report into `folder` as `name`, with its body's process and crash time changed if given. */
+/** Writes the fixture report into `folder` as `name`, with its body's process, crash time and last messages changed if given. */
 export async function placeReport(
   folder: string,
   fixture: "shop-crash" | "shop-crash-unsymbolicated" | "other-app",
   name: string,
-  changes: { pid?: number; captureTime?: string } = {},
+  changes: { pid?: number; captureTime?: string; asi?: Record<string, string[]> } = {},
 ): Promise<string> {
   const text = await readFile(path.join(FIXTURES, `${fixture}.ips`), "utf8");
   const bodyStart = text.indexOf("\n");

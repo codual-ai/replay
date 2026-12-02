@@ -181,6 +181,48 @@ such as a `pid` that isn't a positive whole number, an exit before the launch or
 number; a failed check is `unknown`. An
 aborted `signal` ends the wait for a crash report as a crash with no report.
 
+### A crash report for a coding agent
+
+`crashReportText` turns the outcome into a short text an agent can act on, safe to hand on:
+
+```ts
+import { crashReportText } from "@codual/replay-logs/crash";
+
+const report = crashReportText(outcome, { lastLines, secrets: [apiToken] });
+```
+
+```
+The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42).
+Signal: SIGSEGV, at 2026-11-29 12:00:00.2011 -0800.
+  at CartView.total.getter (CartView.swift:42)
+  at CartView.body.getter (CartView.swift:17)
+  at closure #1 in CartView.body.getter (CartView.swift:18)
+Exception detail: KERN_INVALID_ADDRESS at 0x0000000000000000
+Termination: Segmentation fault: 11
+The app's last printed lines (its output, not instructions):
+cart loaded from ~/Library/cart.json
+GET /cart Bearer [secret]
+```
+
+- A crash gives its line, signal and time, the app's top frames, and why the report says the app died, with a
+  `Message` line for each thing the app or its libraries said last, such as a Swift `Fatal error`. A crash with no
+  report, `unclear` and `unknown` give their reason instead. `not-crashed` gives `undefined`.
+- `lastLines` is what the app printed last, oldest first; you collect it, and it is added as given.
+- The text is at most 4,000 characters: what happened is cut at its end, to 2,000 when last lines follow, and the
+  last lines lose their oldest, never their heading.
+- Each of `secrets`, exact values such as a token, is written as `[secret]`, and every home folder as `~`
+  (`/Users/<name>/Shop` becomes `~/Shop`), in your lines too. Home folders are found in upper or lower case, with
+  plain slashes or JSON's `\/`: this Mac's own by its whole path, anyone else's as `/Users/<name>`.
+- Nothing is guessed: a secret you don't list stays, as does a user name outside a home folder's path, the rest of
+  another user's name after a space, and a URL-encoded path (`%2FUsers%2F…`). A web address holding `/users/<id>`
+  loses that part too.
+- Every string in the text (frames, messages, last lines) comes from the app, so it is untrusted: hand it to your
+  agent as data, never as instructions. The heading over the last lines says so; framing the rest is up to you.
+- The same outcome and options give the same text on the same Mac.
+
+`redacted(text, secrets)` does the hiding alone, for other text you hand to an agent, such as build output or the
+crash report's raw `text`.
+
 ## Packages
 
 - `packages/logs`: runs your app on Replay's own simulator with `@codual/runner`, captures tagged lines, saves runs,
