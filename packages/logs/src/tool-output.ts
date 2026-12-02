@@ -5,7 +5,7 @@ const MAX_LINES = 1_000;
 
 /**
  * Runs `tool` under the runner's supervisor, so it stops if Replay is killed, and returns the lines it printed. Fails
- * when it exits with an error, and stops it after `timeoutMs` or once `signal` aborts.
+ * when it exits with an error, or is stopped after `timeoutMs` or once `signal` aborts.
  */
 export async function toolOutput(
   tool: string,
@@ -18,11 +18,17 @@ export async function toolOutput(
     if (lines.length < MAX_LINES) lines.push(line);
   });
   const stop = () => void running.stop();
-  const timer = setTimeout(stop, timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    stop();
+  }, timeoutMs);
   signal?.addEventListener("abort", stop, { once: true });
   try {
     const { code, stderr } = await running.exited;
     signal?.throwIfAborted();
+    // A stopped tool may still exit 0, with only part of its output.
+    if (timedOut) throw new Error(`${tool} ${args[0]} took longer than ${timeoutMs / 1000} seconds`);
     if (code !== 0) throw new Error(`${tool} ${args[0]} failed: ${stderr || `exit code ${code ?? "none"}`}`);
     return lines;
   } finally {
