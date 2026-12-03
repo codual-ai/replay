@@ -7,7 +7,20 @@
     "url": "git+https://github.com/codual-ai/replay.git",
     "directory": "packages/logs"
   },
+  "homepage": "https://github.com/codual-ai/replay#readme",
+  "bugs": {
+    "url": "https://github.com/codual-ai/replay/issues"
+  },
   "license": "Apache-2.0",
+  "keywords": [
+    "mobile",
+    "simulator",
+    "debugging",
+    "logs",
+    "crash-report",
+    "mcp",
+    "coding-agent"
+  ],
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
