@@ -2,6 +2,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import type { DrivenApp } from "../app-screen.js";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
+import { errorText } from "../error-text.js";
 import { keepOutOfGit } from "../keep-out-of-git.js";
 import { type DrivenRun, driveLaunch, type RecordOptions } from "../record.js";
 import type { Tag } from "../tag.js";
@@ -72,6 +73,6 @@ async function failureScreenshot(
     await app.screenshot(path.join(screenshots, file));
     return { kind: "saved", file: `.replay/${SCREENSHOTS_FOLDER}/${file}` };
   } catch (error) {
-    return { kind: "none", reason: error instanceof Error ? error.message : String(error) };
+    return { kind: "none", reason: errorText(error) };
   }
 }

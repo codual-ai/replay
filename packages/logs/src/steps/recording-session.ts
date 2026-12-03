@@ -1,4 +1,5 @@
 import type { Drive } from "../app-screen.js";
+import { errorText } from "../error-text.js";
 import { type DrivenRun, driveLaunch, type RecordOptions } from "../record.js";
 import type { Run } from "../runs.js";
 import type { Tag } from "../tag.js";
@@ -55,7 +56,7 @@ export function startRecording(
   const ended = driveLaunch(folder, tag, record, { ...options, signal })
     .then((driven) => keep(folder, name, driven, isCancelled))
     .catch((error: unknown) => {
-      queue.close(error instanceof Error ? error.message : String(error));
+      queue.close(errorText(error));
       throw error;
     })
     .finally(() => queue.close("The recording has ended."));

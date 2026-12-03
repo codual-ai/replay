@@ -1,6 +1,7 @@
 import { mkdir, open, readdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { errorText } from "./error-text.js";
 import { hasCode } from "./has-code.js";
 import { parseJson } from "./json.js";
 import { keepOutOfGit } from "./keep-out-of-git.js";
@@ -158,7 +159,7 @@ async function listRun(folder: string, id: number): Promise<ListedRun> {
   try {
     return { kind: "run", header: await readHeader(folder, id) };
   } catch (error) {
-    return { kind: "unreadable", id, reason: error instanceof Error ? error.message : String(error) };
+    return { kind: "unreadable", id, reason: errorText(error) };
   }
 }
 

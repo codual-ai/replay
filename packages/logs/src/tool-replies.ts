@@ -1,5 +1,6 @@
 import path from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { errorText } from "./error-text.js";
 import { displayLine } from "./lines.js";
 import { outcomeDetails } from "./run-outcome.js";
 import { type Run, runPath, runTitle } from "./runs.js";
@@ -46,7 +47,7 @@ export async function answer(produce: () => Promise<ToolReply>): Promise<CallToo
     return { content: [{ type: "text", text: reply.text }], isError: reply.isError };
   } catch (error) {
     return {
-      content: [{ type: "text", text: error instanceof Error ? error.message : String(error) }],
+      content: [{ type: "text", text: errorText(error) }],
       isError: true,
     };
   }

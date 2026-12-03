@@ -1,6 +1,7 @@
 import { rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
+import { errorText } from "../error-text.js";
 import { hasCode } from "../has-code.js";
 import { keepOutOfGit } from "../keep-out-of-git.js";
 import { sideBySide } from "../screenshots/layout.js";
@@ -43,7 +44,7 @@ export async function compareImage(folder: string, before: number, after: number
     await writeFile(file, encodePng(composed.image), { flag: "wx" });
     return { kind: "saved", file: path.join(".replay", COMPARE_FOLDER, name), moments: composed.moments };
   } catch (error) {
-    return { kind: "failed", reason: error instanceof Error ? error.message : String(error) };
+    return { kind: "failed", reason: errorText(error) };
   }
 }
 
@@ -75,7 +76,7 @@ async function readScreenshot(folder: string, id: number): Promise<RunScreenshot
       };
     } catch (error) {
       if (hasCode(error, "ENOENT")) continue;
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorText(error);
       return { kind: "unreadable", reason: `screenshot at ${moment}.png can't be read: ${reason}` };
     }
   }

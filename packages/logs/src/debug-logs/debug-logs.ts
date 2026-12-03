@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { errorText } from "../error-text.js";
 import { type Tag, tagSchema } from "../tag.js";
 import { lineCommentStart, placesOf } from "./constructs.js";
 import { withDebugLogLock } from "./debug-log-lock.js";
@@ -103,7 +104,7 @@ export function addDebugLog(folder: string, request: DebugLogRequest): Promise<A
     const text = added.trim();
     const debugLog = { id, tag: request.tag, file: file.name, hash: lineHash(added) };
     await updateLedger(folder, (debugLogs) => [...debugLogs, debugLog]).catch((error: unknown) => {
-      const reason = error instanceof Error ? error.message : String(error);
+      const reason = errorText(error);
       throw new Error(`${reason} The debug log's line stays in ${file.name}:${request.line}: ${text}`, {
         cause: error,
       });
@@ -171,7 +172,7 @@ async function inEachFile(
         });
         return { statuses };
       } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error);
+        const reason = errorText(error);
         return { statuses: [], unchecked: `Couldn't check ${name}: ${reason}` };
       }
     }),
