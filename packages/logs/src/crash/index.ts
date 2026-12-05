@@ -8,3 +8,4 @@ export {
   launchOutcome,
 } from "./launch-outcome.js";
 export { redacted } from "./redacted.js";
+export { lastSystemLogLines, type SystemLogRequest } from "./system-log-lines.js";

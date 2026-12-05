@@ -10,6 +10,19 @@ describe("reading a tool's output", () => {
     );
   });
 
+  it("keeps the first 1,000 lines, or the last with keep last", async () => {
+    const first = await toolOutput("seq", ["1", "1002"], { timeoutMs: 5_000 });
+    const last = await toolOutput("seq", ["1", "1002"], { timeoutMs: 5_000, keep: "last" });
+    expect([first.length, first[0], first.at(-1)]).toEqual([1_000, "1", "1000"]);
+    expect([last.length, last[0], last.at(-1)]).toEqual([1_000, "3", "1002"]);
+  });
+
+  it("counts only the wanted lines toward the 1,000", async () => {
+    const isWanted = (line: string) => line === "1" || Number(line) > 1_000;
+    const lines = await toolOutput("seq", ["1", "3000"], { timeoutMs: 5_000, keep: "last", isWanted });
+    expect([lines.length, lines[0], lines.at(-1)]).toEqual([1_000, "2001", "3000"]);
+  });
+
   it("says to install Xcode when the tool isn't there", async () => {
     vi.stubEnv("PATH", await tempFolder());
     await expect(toolOutput("xcrun", ["atos"], { timeoutMs: 5_000 })).rejects.toThrow(

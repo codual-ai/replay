@@ -33,6 +33,11 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 - First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a
   folder with no app. Every command shows its help for `--help` or `-h`.
 
+### Added to the library
+
+- `lastSystemLogLines` on `@codual/replay/crash`: the last lines an ended app wrote to the system log (`Logger`,
+  `os_log`, `NSLog`), to add to `crashSummary`'s `lastLines`.
+
 ## @codual/replay 0.1.1
 
 ### Changed

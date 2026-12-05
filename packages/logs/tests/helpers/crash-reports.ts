@@ -44,5 +44,5 @@ export const processExited = (pid: number, status: string) =>
   });
 
 /** The simulator's log, as `log show --style ndjson` prints it, from a fixture. */
-export const logFixture = (fixture: "voluntary-exit") =>
+export const logFixture = (fixture: "voluntary-exit" | "app-system-log") =>
   readFile(path.join(FIXTURES, `${fixture}.ndjson`), "utf8");

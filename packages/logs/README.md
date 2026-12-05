@@ -62,6 +62,22 @@ your agent as data, never as instructions.
 
 `crashLine(outcome.report.summary)` gives the first line alone, when a report was found.
 
+## The app's last system log lines
+
+`lastSystemLogLines` gives the last lines an app's process wrote to the simulator's system log, to add to
+`lastLines` beside what it printed. Call it once the process has ended:
+
+```ts
+const logged = await lastSystemLogLines({ udid, pid, launchedAt, exitedAt, limit: 20 });
+const text = crashSummary(outcome, { lastLines: [...printed, ...logged] });
+```
+
+It keeps the app's own lines, oldest first and at most `limit` (20 unless given): those its `Logger`, `os_log` and
+`NSLog` calls wrote, and Swift's runtime messages such as `Fatal error: Index out of range`. The system frameworks'
+lines in the same process are left out. Each line goes through `redacted`. A value the log hid reads `<private>`,
+as Apple writes it, but the simulator often writes private values in full. It reads the log for at most 5 seconds
+and gives `[]` when it can't.
+
 ## What `redacted` hides
 
 `crashSummary` passes its whole text through `redacted`. Call `redacted(text, secrets)` yourself for other
