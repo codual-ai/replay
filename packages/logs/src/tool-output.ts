@@ -1,5 +1,4 @@
-import { startTool } from "@codual/runner";
-import { adviseOnXcode } from "./xcode-advice.js";
+import { adviseOnXcode, startTool } from "@codual/runner";
 
 /** Output past this many lines is left out; the tools run here print a handful. */
 const MAX_LINES = 1_000;

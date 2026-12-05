@@ -159,7 +159,7 @@ describe("recording a launch", () => {
     const { replies } = await buildableApp();
     const calls = await fakeTools(replies);
     await expect(recordLaunch(await tempFolder(), tag)).rejects.toThrow(
-      "No .xcodeproj or .xcworkspace in this folder.",
+      "There's no app in this folder: no .xcodeproj or .xcworkspace.",
     );
     expect(await calls()).toEqual([]);
   });

@@ -1,11 +1,10 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { startTool, type ToolExit, type ToolProcess } from "@codual/runner";
+import { adviseOnXcode, startTool, type ToolExit, type ToolProcess } from "@codual/runner";
 import { exitDetail } from "../exit-detail.js";
 import type { LogLine } from "../lines.js";
 import { type Tag, tagPredicate } from "../tag.js";
 import { timeoutSignal } from "../timeout-signal.js";
 import { unifiedLogLine } from "../unified-log.js";
-import { adviseOnXcode } from "../xcode-advice.js";
 import { anySignal, whenAborted } from "./abort-signals.js";
 
 // The unified log hands lines over a moment after they're logged; this waits for the last ones, however capturing ends.

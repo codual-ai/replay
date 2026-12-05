@@ -1,7 +1,6 @@
-import { startTool } from "@codual/runner";
+import { adviseOnXcode, startTool } from "@codual/runner";
 import { z } from "zod";
 import { exitDetail } from "./exit-detail.js";
-import { adviseOnXcode } from "./xcode-advice.js";
 
 const LIST_TIMEOUT_MS = 30_000;
 const NONE_BOOTED = "No simulator is booted. Run your app on a simulator first.";

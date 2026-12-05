@@ -38,6 +38,10 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 - `lastSystemLogLines` on `@codual/replay/crash`: the last lines an ended app wrote to the system log (`Logger`,
   `os_log`, `NSLog`), to add to `crashSummary`'s `lastLines`.
 
+### Changed in the library
+
+- Runs apps with `@codual/runner` 0.3.1, and takes its Xcode advice from the runner.
+
 ## @codual/replay 0.1.1
 
 ### Changed
