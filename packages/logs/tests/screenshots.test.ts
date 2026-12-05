@@ -2,7 +2,8 @@ import { mkdir, readdir, readFile, truncate, writeFile } from "node:fs/promises"
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { describe, expect, it } from "vitest";
-import { recordAttached, recordLaunch } from "../src/record.js";
+import { recordAttached } from "../src/record/record-attached.js";
+import { recordLaunch } from "../src/record/record-launch.js";
 import { LABEL_HEIGHT, PADDING, shrinkToWidth, sideBySide } from "../src/screenshots/layout.js";
 import { blankImage, decodePng, encodePng, MAX_FILE_BYTES, readPngFile } from "../src/screenshots/png.js";
 import { runScreenshots } from "../src/screenshots/run-screenshots.js";

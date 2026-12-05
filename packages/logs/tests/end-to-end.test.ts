@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { recordLaunch } from "../src/record.js";
+import { recordLaunch } from "../src/record/record-launch.js";
 import { parseTag } from "../src/tag.js";
 
 // Builds and runs a real iOS app that logs the tag with both print() and Logger, and saves the run in its .replay

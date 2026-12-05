@@ -11,7 +11,8 @@ import {
   removeDebugLogs,
 } from "./debug-logs/debug-logs.js";
 import { LANGUAGE_NAMES } from "./debug-logs/languages.js";
-import { recordAttached, recordLaunch } from "./record.js";
+import { recordAttached } from "./record/record-attached.js";
+import { recordLaunch } from "./record/record-launch.js";
 import { type ListedRun, listRuns, readRun, runTitle } from "./runs.js";
 import { replayLaunch } from "./steps/replay-launch.js";
 import { stepNameSchema } from "./steps/step-file.js";

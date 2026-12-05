@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { recordLaunch } from "../src/record.js";
+import { recordLaunch } from "../src/record/record-launch.js";
 import { listRuns, readRun } from "../src/runs.js";
 import { startRecording } from "../src/steps/recording-session.js";
 import { parseStepName } from "../src/steps/step-file.js";

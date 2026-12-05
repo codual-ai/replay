@@ -4,7 +4,8 @@ import type { DrivenApp } from "../app-screen.js";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
 import { errorText } from "../error-text.js";
 import { keepOutOfGit } from "../keep-out-of-git.js";
-import { type DrivenRun, driveLaunch, type RecordOptions } from "../record.js";
+import { type DrivenRun, driveLaunch } from "../record/record-launch.js";
+import type { RecordOptions } from "../record/record-options.js";
 import type { Tag } from "../tag.js";
 import {
   outcomeText,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unifiedLogArgs } from "../src/record.js";
+import { unifiedLogArgs } from "../src/record/unified-log-stream.js";
 import { hasTag, parseTag, tagPredicate } from "../src/tag.js";
 
 describe("tags", () => {

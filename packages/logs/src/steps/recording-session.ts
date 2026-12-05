@@ -1,6 +1,7 @@
 import type { Drive } from "../app-screen.js";
 import { errorText } from "../error-text.js";
-import { type DrivenRun, driveLaunch, type RecordOptions } from "../record.js";
+import { type DrivenRun, driveLaunch } from "../record/record-launch.js";
+import type { RecordOptions } from "../record/record-options.js";
 import type { Run } from "../runs.js";
 import type { Tag } from "../tag.js";
 import type { RecordCommand, Reply } from "./record-command.js";

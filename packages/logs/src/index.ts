@@ -8,7 +8,8 @@ export {
   removeDebugLogs,
 } from "./debug-logs/debug-logs.js";
 export { displayLine, type LogLine } from "./lines.js";
-export { recordAttached, recordLaunch } from "./record.js";
+export { recordAttached } from "./record/record-attached.js";
+export { recordLaunch } from "./record/record-launch.js";
 export { outcomeLine } from "./run-outcome.js";
 export { type Run, runPath, runTitle } from "./runs.js";
 export { SIGN_IN_PROMPT } from "./steps/password.js";
