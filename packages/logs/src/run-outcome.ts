@@ -1,8 +1,15 @@
 import { z } from "zod";
 
-/** What a crash report says: the exception, the app's own top frames on the crashed thread, and when. */
+/**
+ * What a crash report says: the exception, what Swift's runtime said stopped the app (`failure`, such as `Index
+ * out of range`, when it said), the library function it crashed inside (`crashedInside`, such as `SwiftUICore:
+ * ForEachState.item(at:offset:)`, when it crashed outside its own code), the app's own top frames on the crashed
+ * thread, and when.
+ */
 const crashSummarySchema = z.object({
   exception: z.string(),
+  failure: z.string().optional(),
+  crashedInside: z.string().optional(),
   frames: z.array(z.string()),
   time: z.string(),
 });
@@ -36,7 +43,7 @@ export const CRASH_REPORT_NAME = "crash.ips";
 export const crashReportFile = (id: number) => `.replay/runs/${id}/${CRASH_REPORT_NAME}`;
 
 /**
- * The line saying how the run ended, when that is news: `The app crashed: EXC_BAD_ACCESS in CartView.total
+ * The line saying how the run ended, when that is news: `The app crashed: EXC_BAD_ACCESS at CartView.total
  * (CartView.swift:42). Crash report saved with run 9.`, `Crash not checked. …`,
  * or `Couldn't tell whether the app crashed. …`, each followed by the reason, a sentence of its own.
  */
@@ -56,9 +63,19 @@ export function undecidedLine({ kind, reason }: { kind: "unknown" | "unclear"; r
   return `${kind === "unknown" ? "Crash not checked." : "Couldn't tell whether the app crashed."} ${reason}`;
 }
 
-/** A crash in one line: `The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42).` */
-export function crashLine({ exception, frames: [topFrame] }: CrashSummary): string {
-  return `The app crashed: ${exception}${topFrame === undefined ? "" : ` in ${topFrame}`}.`;
+// The end of a frame that names its source's line, as in `(CartView.swift:42)`.
+const ENDS_WITH_LINE = /:\d+\)$/;
+
+/**
+ * A crash in one line, at the app's first frame that names its source's line: `The app crashed: Index out of range
+ * at CartView.total (CartView.swift:42).` With no such frame, it names the top frame: `… in CartView.total.`
+ */
+export function crashLine({ exception, failure, frames }: CrashSummary): string {
+  const what = failure ?? exception;
+  const lineFrame = frames.find((frame) => ENDS_WITH_LINE.test(frame));
+  if (lineFrame !== undefined) return `The app crashed: ${what} at ${lineFrame}.`;
+  const [topFrame] = frames;
+  return `The app crashed: ${what}${topFrame === undefined ? "" : ` in ${topFrame}`}.`;
 }
 
 /** How the run ended for the agent: the line above, then a crash's signal, time, the app's top frames and report. */
@@ -76,5 +93,8 @@ export function outcomeDetails(id: number, outcome: RunOutcome | undefined): str
 export const signalLine = (signal: string, time?: string) =>
   `Signal: ${signal}${time === undefined ? "" : `, at ${time}`}.`;
 
-/** The app's top frames on the crashed thread, one to a line. */
-export const frameLines = ({ frames }: CrashSummary) => frames.map((frame) => `  at ${frame}`);
+/** The library function the app crashed inside, when it did, then the app's top frames, one to a line. */
+export const frameLines = ({ crashedInside, frames }: CrashSummary) => [
+  ...(crashedInside === undefined ? [] : [`  inside ${crashedInside}`]),
+  ...frames.map((frame) => `  at ${frame}`),
+];

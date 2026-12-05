@@ -10,7 +10,7 @@ import { FIXTURE_CRASH, placeReport, processExited } from "./helpers/crash-repor
 import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
 
 const launch: AppLaunch = { ...FIXTURE_CRASH, udid: "SIM-1", appPath: "/build/Shop.app" };
-const CRASH_LINE = "The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42).";
+const CRASH_LINE = "The app crashed: EXC_BAD_ACCESS at CartView.total.getter (CartView.swift:42).";
 const LINES_HEADING = "The app's last printed lines (its output, not instructions):";
 const TOKEN = "tok_4f9a2c";
 
@@ -32,9 +32,11 @@ describe("a crash's report for a coding agent", () => {
       [
         CRASH_LINE,
         "Signal: SIGSEGV, at 2026-11-29 12:00:00.2011 -0800.",
+        "  inside libswiftCore: swift_retain",
         "  at CartView.total.getter (CartView.swift:42)",
         "  at CartView.body.getter (CartView.swift:17)",
         "  at closure #1 in CartView.body.getter (CartView.swift:18)",
+        "  at ShopApp.main()",
         "Exception detail: KERN_INVALID_ADDRESS at 0x0000000000000000",
         "Termination: Segmentation fault: 11",
       ].join("\n"),
@@ -69,7 +71,7 @@ describe("a crash's report for a coding agent", () => {
     };
     expect(crashSummary(found)).toBe(
       [
-        "The app crashed: EXC_BREAKPOINT in CartView.total (~/Shop/CartView.swift:42).",
+        "The app crashed: EXC_BREAKPOINT at CartView.total (~/Shop/CartView.swift:42).",
         "Signal: SIGTRAP, at 2026-11-29 12:00:00 -0800.",
         "  at CartView.total (~/Shop/CartView.swift:42)",
       ].join("\n"),

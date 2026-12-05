@@ -222,7 +222,7 @@ When the app crashes during a launched run, Replay saves the simulator's crash r
 crash:
 
 ```text
-The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42). Crash report saved with run 9.
+The app crashed: EXC_BAD_ACCESS at CartView.total (CartView.swift:42). Crash report saved with run 9.
 ```
 
 Other Codual tools use the same check from the library, for apps they launch themselves. See

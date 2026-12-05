@@ -16,7 +16,12 @@ export const FIXTURE_CRASH = {
 /** Writes the fixture report into `folder` as `name`, with its body's process, crash time and last messages changed if given. */
 export async function placeReport(
   folder: string,
-  fixture: "shop-crash" | "shop-crash-unsymbolicated" | "other-app",
+  fixture:
+    | "shop-crash"
+    | "shop-crash-unsymbolicated"
+    | "other-app"
+    | "swift-index-crash"
+    | "swift-unwrap-crash",
   name: string,
   changes: { pid?: number; captureTime?: string; asi?: Record<string, string[]> } = {},
 ): Promise<string> {

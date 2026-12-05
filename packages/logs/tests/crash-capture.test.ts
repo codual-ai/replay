@@ -57,7 +57,7 @@ describe("capturing a crash", () => {
       },
     });
     const line =
-      "The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42). Crash report saved with run 1.";
+      "The app crashed: EXC_BAD_ACCESS at CartView.total.getter (CartView.swift:42). Crash report saved with run 1.";
     expect(run.outcome).toMatchObject({ kind: "crashed", signal: "SIGSEGV", report: { kind: "saved" } });
     expect((await readRun(folder, run.id)).outcome).toEqual(run.outcome);
     expect(formatForAgent(folder, run)).toContain(line);

@@ -32,6 +32,9 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Fixed
 
+- A crash's summary names the app's own code: the library function it crashed inside, if any, then up to eight of
+  its frames, without the compiler's; `crashLine` names the first with a line, such as `Index out of range at
+  GameScreen.score(at:) (GameScreen.swift:152)`.
 - Screenshots (`.replay/screenshots`) and comparison pictures (`.replay/compare`) are kept out of git, as runs are.
   To stop tracking pictures already committed: `git rm -r --cached .replay/screenshots .replay/compare`.
 - First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a

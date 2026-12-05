@@ -92,10 +92,12 @@ describe("summing up a crash", () => {
     const { body } = await readCrashReport(await placeReport(await tempFolder(), "shop-crash", "Shop.ips"));
     expect(await summaryOf(body, APP_PATH, noSymbols)).toEqual({
       exception: "EXC_BAD_ACCESS",
+      crashedInside: "libswiftCore: swift_retain",
       frames: [
         "CartView.total.getter (CartView.swift:42)",
         "CartView.body.getter (CartView.swift:17)",
         "closure #1 in CartView.body.getter (CartView.swift:18)",
+        "ShopApp.main()",
       ],
       time: "2026-11-29 12:00:00.2011 -0800",
     });
@@ -136,10 +138,10 @@ describe("summing up a crash", () => {
     const reason = "The app crashed, but no crash report was found.";
     const crashed = (report: CrashReport) => outcomeLine(9, { kind: "crashed", signal: "SIGSEGV", report });
     expect(crashed({ kind: "saved", summary })).toBe(
-      "The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42). Crash report saved with run 9.",
+      "The app crashed: EXC_BAD_ACCESS at CartView.total (CartView.swift:42). Crash report saved with run 9.",
     );
     expect(crashed({ kind: "not-saved", summary, reason: "Disk full." })).toBe(
-      "The app crashed: EXC_BAD_ACCESS in CartView.total (CartView.swift:42). The crash report wasn't saved.",
+      "The app crashed: EXC_BAD_ACCESS at CartView.total (CartView.swift:42). The crash report wasn't saved.",
     );
     expect(crashed({ kind: "not-found", reason })).toBe(reason);
     expect(outcomeLine(9, { kind: "unknown", reason: "The log can't be read." })).toBe(

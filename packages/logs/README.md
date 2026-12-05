@@ -28,7 +28,8 @@ if (text !== undefined) console.log(text);
 ```
 
 ```
-The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42).
+The app crashed: EXC_BAD_ACCESS at CartView.total.getter (CartView.swift:42).
+  inside libswiftCore: swift_retain
 Signal: SIGSEGV, at 2026-11-29 12:00:00.2011 -0800.
   at CartView.total.getter (CartView.swift:42)
   at CartView.body.getter (CartView.swift:17)
@@ -43,8 +44,10 @@ Call `launchOutcome` once the app's process has ended. `pid` is the launched pro
 the simulator's crash report from `~/Library/Logs/DiagnosticReports`. The outcome's `kind` is one of:
 
 - `not-crashed`: the log names a clean exit (status 0), a force-quit or a voluntary exit.
-- `crashed`: the process died of a crash signal, such as `SIGSEGV`. `report` holds a `summary` (the exception, the
-  time and the app's own top three frames) and the report's whole `text`, or the reason no report was found.
+- `crashed`: the process died of a crash signal, such as `SIGSEGV`. `report` holds a `summary` (the exception, what
+  Swift's runtime said stopped the app as `failure`, the library function it crashed inside as `crashedInside`,
+  the time and up to eight of the app's own frames, without the compiler's) and the report's whole `text`, or the
+  reason no report was found.
 - `unclear`: the log was read and names no exit, or one that is neither of the above, such as `SIGKILL`.
 - `unknown`: the check couldn't run or finish.
 

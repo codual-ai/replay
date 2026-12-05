@@ -53,10 +53,12 @@ describe("asking whether a launched app crashed", () => {
     const outcome = await launchOutcome(launch, { onStatus, reportsFolder });
     const summary = {
       exception: "EXC_BAD_ACCESS",
+      crashedInside: "libswiftCore: swift_retain",
       frames: [
         "CartView.total.getter (CartView.swift:42)",
         "CartView.body.getter (CartView.swift:17)",
         "closure #1 in CartView.body.getter (CartView.swift:18)",
+        "ShopApp.main()",
       ],
       time: "2026-11-29 12:00:00.2011 -0800",
     };
@@ -66,7 +68,7 @@ describe("asking whether a launched app crashed", () => {
       report: { kind: "found", summary, text: await readFile(report, "utf8") },
     });
     expect(crashLine(summary)).toBe(
-      "The app crashed: EXC_BAD_ACCESS in CartView.total.getter (CartView.swift:42).",
+      "The app crashed: EXC_BAD_ACCESS at CartView.total.getter (CartView.swift:42).",
     );
     expect(statuses).toEqual(["The app crashed (SIGSEGV); waiting for its crash report…"]);
   });
