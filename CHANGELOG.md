@@ -26,6 +26,15 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 - `replay compare <runA> <runB>` and the agent's `compare_runs`: what changed between two runs, lines paired by
   label rather than position, with `--markdown` for a pull request.
 
+### Fixed
+
+- Screenshots (`.replay/screenshots`) and comparison pictures (`.replay/compare`) are kept out of git, as runs are.
+  To stop tracking pictures already committed: `git rm -r --cached .replay/screenshots .replay/compare`.
+- First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a
+  folder with no app. Every command shows its help for `--help` or `-h`.
+
+## @codual/replay 0.1.1
+
 ### Changed
 
 - Runs apps with `@codual/runner` 0.3.0.
@@ -35,10 +44,6 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 - A crash's summary names the app's own code: the library function it crashed inside, if any, then up to eight of
   its frames, without the compiler's; `crashLine` names the first with a line, such as `Index out of range at
   GameScreen.score(at:) (GameScreen.swift:152)`.
-- Screenshots (`.replay/screenshots`) and comparison pictures (`.replay/compare`) are kept out of git, as runs are.
-  To stop tracking pictures already committed: `git rm -r --cached .replay/screenshots .replay/compare`.
-- First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a
-  folder with no app. Every command shows its help for `--help` or `-h`.
 
 ## @codual/replay 0.1.0
 
