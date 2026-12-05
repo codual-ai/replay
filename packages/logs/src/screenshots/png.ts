@@ -12,7 +12,7 @@ const SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const RGB = 2;
 const RGBA = 6;
 /** More pixels than this isn't a screenshot; the cap bounds the memory and time reading a PNG takes. */
-export const MAX_PIXELS = 4_096 * 8_192;
+const MAX_PIXELS = 4_096 * 8_192;
 /** A PNG file bigger than this isn't read at all. */
 export const MAX_FILE_BYTES = 32 * 1024 * 1024;
 

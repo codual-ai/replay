@@ -40,7 +40,7 @@ export type RunOutcome = z.infer<typeof runOutcomeSchema>;
 export const CRASH_REPORT_NAME = "crash.ips";
 
 /** Where a run's crash report is saved, relative to the app's folder. */
-export const crashReportFile = (id: number) => `.replay/runs/${id}/${CRASH_REPORT_NAME}`;
+const crashReportFile = (id: number) => `.replay/runs/${id}/${CRASH_REPORT_NAME}`;
 
 /**
  * The line saying how the run ended, when that is news: `The app crashed: EXC_BAD_ACCESS at CartView.total

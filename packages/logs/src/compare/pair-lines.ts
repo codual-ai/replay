@@ -32,7 +32,7 @@ const VARYING =
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b0x[0-9a-f]+\b|\b(?=[a-z]*\d)[a-z0-9]{12,}\b|[-+]?\d+(?:\.\d+)?(?:e[-+]?\d+)?/gi;
 
 /** Splits a line at its first `:` or `=`; without one, its numbers and ids are what changes. */
-export function readLine(text: string): ReadLine {
+function readLine(text: string): ReadLine {
   const labeled = LABELED.exec(text);
   if (labeled?.[1] === undefined || labeled[2] === undefined)
     return { text, label: text.replace(VARYING, "#"), value: text };

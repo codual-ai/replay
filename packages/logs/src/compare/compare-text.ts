@@ -24,7 +24,7 @@ const BACKTICK_RUNS = /`+/g;
 const PIPES = /\|/g;
 
 /** `2 lines changed · 1 new · 0 gone · 5 unchanged`. */
-export function comparisonSummary({ lines }: RunComparison): string {
+function comparisonSummary({ lines }: RunComparison): string {
   const changed = lines.changed.length;
   return [
     `${changed} ${changed === 1 ? "line" : "lines"} changed`,
