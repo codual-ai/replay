@@ -1,4 +1,5 @@
-import type { AddedDebugLog, DebugLogList, DebugLogState, DebugLogStatus } from "./debug-logs.js";
+import type { DebugLogList, DebugLogState, DebugLogStatus } from "./debug-log-status.js";
+import type { AddedDebugLog } from "./debug-logs.js";
 
 const where = ({ debugLog, state }: DebugLogStatus) => {
   if (state.kind === "placed") return `${debugLog.file}:${state.line}`;

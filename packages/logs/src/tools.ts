@@ -3,13 +3,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { compareRuns, runRefSchema } from "./compare/compare-runs.js";
 import { comparisonMarkdown } from "./compare/compare-text.js";
+import { debugLogRequestSchema } from "./debug-logs/debug-log-request.js";
 import { addedReport, listReport, removalReport } from "./debug-logs/debug-log-text.js";
-import {
-  addDebugLog,
-  debugLogRequestSchema,
-  listDebugLogs,
-  removeDebugLogs,
-} from "./debug-logs/debug-logs.js";
+import { addDebugLog, listDebugLogs, removeDebugLogs } from "./debug-logs/debug-logs.js";
 import { LANGUAGE_NAMES } from "./debug-logs/languages.js";
 import { recordAttached } from "./record/record-attached.js";
 import { recordLaunch } from "./record/record-launch.js";

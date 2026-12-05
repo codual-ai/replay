@@ -1,12 +1,8 @@
 export { compareRuns, parseRunRef } from "./compare/compare-runs.js";
 export { comparisonMarkdown, comparisonText } from "./compare/compare-text.js";
+export { debugLogRequestSchema } from "./debug-logs/debug-log-request.js";
 export { addedReport, debugLogList, listReport, removalReport } from "./debug-logs/debug-log-text.js";
-export {
-  addDebugLog,
-  debugLogRequestSchema,
-  listDebugLogs,
-  removeDebugLogs,
-} from "./debug-logs/debug-logs.js";
+export { addDebugLog, listDebugLogs, removeDebugLogs } from "./debug-logs/debug-logs.js";
 export { displayLine, type LogLine } from "./lines.js";
 export { recordAttached } from "./record/record-attached.js";
 export { recordLaunch } from "./record/record-launch.js";

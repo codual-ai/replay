@@ -24,6 +24,9 @@ const ledgerSchema = z.object({ debugLogs: z.array(debugLogSchema) });
 /** A debug log Replay added: a tagged log line in a project file, marked with its id. */
 export type DebugLog = z.infer<typeof debugLogSchema>;
 
+/** A debug log's key in a project: its file and id, so a copy in another file is a debug log of its own. */
+export const debugLogKey = ({ file, id }: { file: string; id: string }) => `${file}\0${id}`;
+
 const ledgerPath = (folder: string) => path.join(folder, ...LEDGER_NAME.split("/"));
 
 /** The project's debug logs; none when the list doesn't exist yet. Fails when it can't be read, so no debug log is forgotten. */

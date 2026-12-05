@@ -5,12 +5,8 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
-import {
-  addDebugLog,
-  type DebugLogList,
-  listDebugLogs,
-  removeDebugLogs,
-} from "../src/debug-logs/debug-logs.js";
+import type { DebugLogList } from "../src/debug-logs/debug-log-status.js";
+import { addDebugLog, listDebugLogs, removeDebugLogs } from "../src/debug-logs/debug-logs.js";
 import { debugLogId, markerComment } from "../src/debug-logs/marker.js";
 import { editText } from "../src/debug-logs/text-file.js";
 import { parseTag } from "../src/tag.js";
