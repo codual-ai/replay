@@ -8,21 +8,6 @@ export interface CompareTextOptions {
   showAll?: boolean;
 }
 
-/** The markdown stays under about this many characters, well inside a pull request description. */
-const MAX_MARKDOWN_LENGTH = 20_000;
-/** Warnings take at most this share of it, so the table still shows. */
-const MAX_WARNINGS_LENGTH = 5_000;
-const HIDDEN_NOTE_LENGTH = 40;
-/** A table cell shows at most this many characters of a value. */
-const MAX_CELL_LENGTH = 200;
-const NONE = "—";
-// Characters that would end a table cell, open a code span, or start emphasis, a link, an HTML tag, an entity or
-// an @mention.
-const MARKDOWN_SPECIAL = /[\\`*_[\]<>|~&@]/g;
-const NEWLINES = /\r?\n/g;
-const BACKTICK_RUNS = /`+/g;
-const PIPES = /\|/g;
-
 /** `2 lines changed · 1 new · 0 gone · 5 unchanged`. */
 function comparisonSummary({ lines }: RunComparison): string {
   const changed = lines.changed.length;
@@ -65,6 +50,12 @@ export function comparisonText(
       : unchangedCount(lines.unchanged.length)),
   ].join("\n");
 }
+
+/** The markdown stays under about this many characters, well inside a pull request description. */
+const MAX_MARKDOWN_LENGTH = 20_000;
+/** Warnings take at most this share of it, so the table still shows. */
+const MAX_WARNINGS_LENGTH = 5_000;
+const HIDDEN_NOTE_LENGTH = 40;
 
 /** The comparison as markdown for a pull request: a summary, then a table of what changed, trimmed to fit. */
 export function comparisonMarkdown(
@@ -173,20 +164,30 @@ const unchangedCount = (count: number) => (count === 0 ? [] : ["", `${count} unc
 const hiddenNote = (count: number, things: string) =>
   count === 0 ? [] : [`${count} more ${things} not shown.`];
 
+const NEWLINES = /\r?\n/g;
+
 const oneLine = (text: string) => text.replace(NEWLINES, " ");
 
 const row = (label: string, before: string | undefined, after: string | undefined) =>
   `| ${[label, before, after].map(cell).join(" | ")} |`;
+
+const NONE = "—";
+const PIPES = /\|/g;
 
 const cell = (text: string | undefined) => {
   if (text === undefined) return NONE;
   return text === "" ? "(empty)" : codeSpan(shortened(oneLine(text)).replace(PIPES, "\\|"));
 };
 
+/** A table cell shows at most this many characters of a value. */
+const MAX_CELL_LENGTH = 200;
+
 function shortened(text: string): string {
   const characters = [...text];
   return characters.length > MAX_CELL_LENGTH ? `${characters.slice(0, MAX_CELL_LENGTH).join("")}…` : text;
 }
+
+const BACKTICK_RUNS = /`+/g;
 
 /**
  * The text as code, so nothing in it is markdown, a link or an @mention: its fence is longer than any run of
@@ -198,6 +199,10 @@ function codeSpan(text: string): string {
   const padding = text.startsWith("`") || text.endsWith("`") ? " " : "";
   return `${fence}${padding}${text}${padding}${fence}`;
 }
+
+// Characters that would end a table cell, open a code span, or start emphasis, a link, an HTML tag, an entity or
+// an @mention.
+const MARKDOWN_SPECIAL = /[\\`*_[\]<>|~&@]/g;
 
 /** Text made by Replay, such as the heading, as itself in markdown, on one line. */
 export const escapeMarkdown = (text: string) =>

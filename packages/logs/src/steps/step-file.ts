@@ -7,13 +7,6 @@ import { hasCode } from "../has-code.js";
 import { parseJson } from "../json.js";
 
 const STEP_NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
-const MAX_STEPS = 200;
-/** The most steps a recording keeps, so its file always reads back. */
-export const MAX_RECORDED_STEPS = MAX_STEPS;
-const MAX_TEXT_LENGTH = 500;
-const MAX_FILE_BYTES = 1_000_000;
-const STEPS_FOLDER = "steps";
-const FILE_VERSION = 1;
 
 /** A name for recorded steps, such as `deck-bug`: it names their file, so it holds no dots, slashes or spaces. */
 export const stepNameSchema = z
@@ -22,6 +15,7 @@ export const stepNameSchema = z
   .brand<"StepName">();
 export type StepName = z.infer<typeof stepNameSchema>;
 
+const MAX_TEXT_LENGTH = 500;
 const text = z.string().min(1).max(MAX_TEXT_LENGTH);
 
 /**
@@ -58,6 +52,11 @@ const swipeSchema = z.strictObject({
 const stepSchema = z.discriminatedUnion("action", [tapSchema, typeSchema, passwordSchema, swipeSchema]);
 export type Step = z.infer<typeof stepSchema>;
 
+const MAX_STEPS = 200;
+/** The most steps a recording keeps, so its file always reads back. */
+export const MAX_RECORDED_STEPS = MAX_STEPS;
+const FILE_VERSION = 1;
+
 const stepFileSchema = z.strictObject({
   version: z.literal(FILE_VERSION),
   steps: z.array(stepSchema).min(1).max(MAX_STEPS),
@@ -76,8 +75,12 @@ export function parseStepName(name: string): StepName {
   return result.data;
 }
 
+const STEPS_FOLDER = "steps";
+
 /** Where the named steps live, from the project folder: `.replay/steps/<name>.json`. */
 const stepsFileName = (name: StepName) => `.replay/${STEPS_FOLDER}/${name}.json`;
+
+const MAX_FILE_BYTES = 1_000_000;
 
 /** The named steps; fails plainly when there are none, or the file isn't steps Replay can follow. */
 export async function readSteps(folder: string, name: StepName): Promise<Step[]> {

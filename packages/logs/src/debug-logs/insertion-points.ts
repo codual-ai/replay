@@ -1,22 +1,14 @@
 import { type Construct, type Place, placesOf } from "./constructs.js";
 import type { TextLine } from "./text-lines.js";
 
-/** A line above which a statement would join the expression around it: it carries on the one before it. */
-const CONTINUES = /^(?:[.)\],&|?:+*/=<]|else\b|catch\b|finally\b|where\b)/;
-/** A line ending open, so the next line is part of its expression; `++`, `--` and a lambda's `->` don't. */
-const OPEN_ENDING = /[([,=+\-*/%&|^<>?.]$/;
-const CLOSED_ENDING = /(?:\+\+|--|->)$/;
-const COMMENT_LINE = /^(?:\/\/|\/\*|\*)/;
-/** A control statement's head; unless its line ends a block or a statement, its body is on the next line. */
-const CONTROL_HEAD = /^(?:\}\s*)?(?:(?:else\s+)?if|for|while|when|switch|guard)\b|(?:^|[\s}])else$/;
-const COMPLETE_ENDING = /[{};]$/;
-
 /** Why a debug log can't go above the line, or undefined when a statement can go there. */
 export type Refusal =
   | "is inside a comment"
   | "is inside a string"
   | "would split the expression around it"
   | "is the body of the control statement above";
+
+const COMMENT_LINE = /^(?:\/\/|\/\*|\*)/;
 
 /**
  * For each line, why a debug log can't go above it. A line is refused inside a comment or string, when it carries on the
@@ -38,6 +30,15 @@ export function refusals(text: string, lines: readonly TextLine[], constructs: r
     return refusal;
   });
 }
+
+/** A line above which a statement would join the expression around it: it carries on the one before it. */
+const CONTINUES = /^(?:[.)\],&|?:+*/=<]|else\b|catch\b|finally\b|where\b)/;
+/** A line ending open, so the next line is part of its expression; `++`, `--` and a lambda's `->` don't. */
+const OPEN_ENDING = /[([,=+\-*/%&|^<>?.]$/;
+const CLOSED_ENDING = /(?:\+\+|--|->)$/;
+/** A control statement's head; unless its line ends a block or a statement, its body is on the next line. */
+const CONTROL_HEAD = /^(?:\}\s*)?(?:(?:else\s+)?if|for|while|when|switch|guard)\b|(?:^|[\s}])else$/;
+const COMPLETE_ENDING = /[{};]$/;
 
 function refusalFor(place: Place | undefined, line: string, previousCode: string): Refusal | undefined {
   if (place === "comment") return "is inside a comment";

@@ -19,8 +19,6 @@ import { answer, formatForAgent, LINES_NOTE } from "./tool-replies.js";
 const MAX_SECONDS = 600;
 const DEFAULT_SECONDS = 60;
 const seconds = z.number().int().min(1).max(MAX_SECONDS);
-/** list_runs shows at most this many runs, the newest. */
-const MAX_LISTED_RUNS = 200;
 
 /** Why attached captures miss print(): it goes to the console of whatever launched the app. */
 export const ATTACH_NOTE =
@@ -29,6 +27,9 @@ export const ATTACH_NOTE =
 /** How the agent's tools fit together, for the server's instructions. */
 export const DEBUG_LOOP =
   "To see what the app does: add_debug_log for each value you need, all with one tag; run_and_collect with that tag (when the bug takes taps to reach, record them once with start_recording, tap, type_text, swipe and stop_recording, then pass their name as steps to every run_and_collect); read the lines and fix the code; repeat as needed. After the fix, run_and_collect again, then compare_runs, and put its markdown in your final message as the proof. Before finishing, always call remove_debug_logs so no debug lines are left in the code.";
+
+/** list_runs shows at most this many runs, the newest. */
+const MAX_LISTED_RUNS = 200;
 
 /** Registers Replay's tools for the app in `folder`; every result is text, and errors come back as text too. */
 export function registerTools(server: McpServer, folder: string): void {
