@@ -1,5 +1,6 @@
 import { startTool } from "@codual/runner";
 import { z } from "zod";
+import { exitDetail } from "./exit-detail.js";
 import { adviseOnXcode } from "./xcode-advice.js";
 
 const LIST_TIMEOUT_MS = 30_000;
@@ -39,12 +40,12 @@ async function listDevices() {
     hasTimedOut = true;
     void list.stop();
   }, LIST_TIMEOUT_MS);
-  const { code, stderr } = await list.exited;
+  const exit = await list.exited;
   clearTimeout(timer);
   if (hasTimedOut) throw new Error(`Listing the simulators timed out after ${LIST_TIMEOUT_MS / 1000} s.`);
-  if (code !== 0) {
-    const failure = `Couldn't list the simulators. ${stderr || `Exit code ${code ?? "none"}.`}`;
-    throw new Error(adviseOnXcode("xcrun", stderr) ?? failure);
+  if (exit.code !== 0) {
+    const failure = `Couldn't list the simulators. ${exitDetail(exit)}`;
+    throw new Error(adviseOnXcode("xcrun", exit.stderr) ?? failure);
   }
   return Object.values(devicesSchema.parse(JSON.parse(output.join("\n"))).devices).flat();
 }

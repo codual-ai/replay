@@ -4,6 +4,7 @@ import { appOutputLine } from "./app-output.js";
 import type { Drive } from "./app-screen.js";
 import { bootedSimulator } from "./booted-simulator.js";
 import { type AppRun, appOutcome, type CaptureEnding, savedOutcome } from "./crash/app-outcome.js";
+import { exitDetail } from "./exit-detail.js";
 import type { LogLine } from "./lines.js";
 import { replayRunner } from "./replay-runner.js";
 import { type Run, type RunEnd, saveRun } from "./runs.js";
@@ -340,9 +341,6 @@ const whenAborted = (signal: AbortSignal) =>
     if (signal.aborted) resolve(undefined);
     else signal.addEventListener("abort", () => resolve(undefined), { once: true });
   });
-
-const exitDetail = ({ code, stderr }: ToolExit) =>
-  code === 0 ? "" : stderr || `Exit code ${code ?? "none"}.`;
 
 type Collector = ReturnType<typeof collector>;
 

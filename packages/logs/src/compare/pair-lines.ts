@@ -1,3 +1,5 @@
+import { groupBy } from "../group-by.js";
+
 /** A log line split into what it reports (its label) and what it found (its value). */
 export interface ReadLine {
   text: string;
@@ -87,14 +89,4 @@ function pairWithinLabel(
     const partner = rest[index];
     if (partner !== undefined) partners.set(line, partner);
   });
-}
-
-function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const group = groups.get(key(item));
-    if (group === undefined) groups.set(key(item), [item]);
-    else group.push(item);
-  }
-  return groups;
 }

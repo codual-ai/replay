@@ -3,6 +3,7 @@ import { realpath } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { errorText } from "../error-text.js";
+import { groupBy } from "../group-by.js";
 import { type Tag, tagSchema } from "../tag.js";
 import { lineCommentStart, placesOf } from "./constructs.js";
 import { withDebugLogLock } from "./debug-log-lock.js";
@@ -320,16 +321,6 @@ function stateOf(found: readonly MarkedLine[], hash?: string): DebugLogState {
   const isAsAdded = only.isAsWritten && (hash === undefined || lineHash(only.content) === hash);
   if (found.length === 1 && isAsAdded) return { kind: "placed", line: only.line };
   return { kind: "edited", lines: found.map(({ line }) => line) };
-}
-
-function groupBy<T>(items: readonly T[], key: (item: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const item of items) {
-    const group = groups.get(key(item));
-    if (group === undefined) groups.set(key(item), [item]);
-    else group.push(item);
-  }
-  return groups;
 }
 
 const queues = new Map<string, Promise<unknown>>();
