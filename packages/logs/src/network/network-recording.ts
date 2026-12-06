@@ -3,7 +3,7 @@ import type { NetworkCapture, StartNetworkCapture } from "./network-capture.js";
 import type { NetworkEntry } from "./network-entry.js";
 import { saveNetwork } from "./network-file.js";
 
-/** A run keeps at most this many requests, the first. */
+/** A run keeps at most this many requests, the first; the iOS library (`ios/netlog.m`) writes one more. */
 const MAX_ENTRIES = 2_000;
 
 interface RecordingOptions {

@@ -1,14 +1,6 @@
 import { redacted } from "../crash/redacted.js";
 import type { Body, Headers, NetworkEntry } from "./network-entry.js";
 
-const SECRET_MARK = "[secret]";
-const SECRET_HEADERS: ReadonlySet<string> = new Set([
-  "authorization",
-  "cookie",
-  "set-cookie",
-  "proxy-authorization",
-]);
-const SECRET_NAME_PARTS = ["token", "key", "secret"];
 export const MAX_BODY_BYTES = 64 * 1024;
 
 /**
@@ -34,10 +26,21 @@ export function redactEntry(entry: NetworkEntry, secrets: readonly string[]): Ne
   };
 }
 
+// The iOS library (`ios/netlog.m`) hides the same headers before anything leaves the app.
+const SECRET_HEADERS: ReadonlySet<string> = new Set([
+  "authorization",
+  "cookie",
+  "set-cookie",
+  "proxy-authorization",
+]);
+const SECRET_NAME_PARTS = ["token", "key", "secret"];
+
 const isSecretHeader = (name: string) => {
   const lower = name.toLowerCase();
   return SECRET_HEADERS.has(lower) || SECRET_NAME_PARTS.some((part) => lower.includes(part));
 };
+
+const SECRET_MARK = "[secret]";
 
 const redactHeaders = (headers: Headers, hide: (text: string) => string): Headers =>
   Object.fromEntries(

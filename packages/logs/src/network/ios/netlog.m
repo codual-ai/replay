@@ -10,7 +10,7 @@
 #import <objc/runtime.h>
 
 static const NSUInteger MaxBodyBytes = 64 * 1024;
-// One more than Replay keeps, so Replay can tell that some were left out.
+// One more than Replay keeps (MAX_ENTRIES in network-recording.ts), so Replay can tell that some were left out.
 static const NSUInteger MaxEntries = 2001;
 static NSUInteger entryCount;
 static NSString *logPath;
@@ -122,18 +122,19 @@ static NSString *typesOf(Method method) {
   return [[encoding componentsSeparatedByCharactersInSet:NSCharacterSet.decimalDigitCharacterSet] componentsJoinedByString:@""];
 }
 
+/** Whether the class has the method, taking and returning `types`. */
+static BOOL isWatchable(Class owner, SEL selector, NSString *types) {
+  Method method = class_getInstanceMethod(owner, selector);
+  return method != NULL && [typesOf(method) isEqualToString:types];
+}
+
 /**
  * Puts the block `wrap` makes in the method's place; the block calls the method's own code with the same values.
  * A method that isn't there, or doesn't take and return `types`, is left alone.
  */
-static BOOL isWatchable(Class owner, NSString *name, NSString *types) {
-  Method method = class_getInstanceMethod(owner, NSSelectorFromString(name));
-  return method != NULL && [typesOf(method) isEqualToString:types];
-}
-
 static void watchMethod(Class owner, SEL selector, NSString *types, id (^wrap)(IMP original)) {
+  if (!isWatchable(owner, selector, types)) return;
   Method method = class_getInstanceMethod(owner, selector);
-  if (method == NULL || ![typesOf(method) isEqualToString:types]) return;
   method_setImplementation(method, imp_implementationWithBlock(wrap(method_getImplementation(method))));
 }
 
@@ -221,9 +222,9 @@ static void watchUploads(Class sessionClass) {
 
 /** Whether every task method `watchTasks` needs is there, as it expects; without all of them it watches none. */
 static BOOL canWatchTasks(Class taskClass) {
-  return isWatchable(taskClass, @"_onqueue_resume", @"v@:") &&
-         isWatchable(taskClass, @"_onqueue_didReceiveDispatchData:completion:", @"v@:@@?") &&
-         isWatchable(taskClass, @"_onqueue_didFinishWithError:", @"v@:@");
+  return isWatchable(taskClass, NSSelectorFromString(@"_onqueue_resume"), @"v@:") &&
+         isWatchable(taskClass, NSSelectorFromString(@"_onqueue_didReceiveDispatchData:completion:"), @"v@:@@?") &&
+         isWatchable(taskClass, NSSelectorFromString(@"_onqueue_didFinishWithError:"), @"v@:@");
 }
 
 // The file's first line tells Replay whether requests are watched, so no requests and no watching read differently.

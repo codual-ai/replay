@@ -16,7 +16,7 @@ export async function netlogLibrary(signal?: AbortSignal): Promise<string> {
   const source = await readFile(SOURCE);
   const version = createHash("sha256").update(source).digest("hex").slice(0, 16);
   const library = path.join(replayCacheDir(), "network", `netlog-${version}.dylib`);
-  if (await isThere(library)) return library;
+  if (await exists(library)) return library;
   await mkdir(path.dirname(library), { recursive: true });
   // Built under its own name first, so a run building it at the same time never loads half a library.
   const building = `${library}.${randomUUID()}.tmp`;
@@ -51,7 +51,7 @@ const compileArguments = (output: string) => [
   output,
 ];
 
-const isThere = (file: string) =>
+const exists = (file: string) =>
   access(file).then(
     () => true,
     () => false,
