@@ -51,6 +51,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `replay run <tag> [folder] --record <name>` | Launches the app and records the taps, typing and swipes you type in. |
 | `replay run <tag> [folder] --steps <name>` | Launches the app, replays the recorded steps and saves the tagged lines as a run. |
 | `replay compare <runA> <runB> [folder]` | Shows what changed between two runs. |
+| `replay network <run> [folder]` | Shows the HTTP(S) requests a launched run's app made, one line each. |
 | `replay logs add <tag> <file>:<line> [message]` | Adds a tagged log line above that line of your code. |
 | `replay logs list [tag]` | Lists the debug logs Replay added. |
 | `replay logs remove [tag]` | Removes them. |
@@ -59,7 +60,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 
 | Option | Goes with | Default | What it does |
 | --- | --- | --- | --- |
-| `[folder]` | `logs <tag>`, `run`, `compare`, `mcp` | The current folder | Your app's folder. |
+| `[folder]` | `logs <tag>`, `run`, `compare`, `network`, `mcp` | The current folder | Your app's folder. |
 | `--attach` | `logs <tag>` | Off | Reads a running app's log instead of launching it. |
 | `--device <name or udid>` | `logs <tag> --attach` | The only booted simulator | Picks the simulator when several are booted. |
 | `--record <name>` | `run` | None | Records steps under this name. `run` needs this or `--steps`. |
@@ -67,6 +68,10 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `--tag <tag>` | `compare` | The tag of a numbered run, or else of the newest run | The tag that `last` and `previous` count in. |
 | `--markdown` | `compare` | Off | Prints a summary and a table to paste into a pull request. |
 | `--all` | `compare` | Off | Lists the unchanged lines too. |
+| `--url <text>` | `network` | None | Shows only requests whose address holds the text. |
+| `--status <code or class>` | `network` | None | Shows only requests that got this status, such as `404`, or class, such as `4xx`. |
+| `--method <method>` | `network` | None | Shows only requests with this method, such as `POST`. |
+| `--json` | `network` | Off | Prints the matching requests in full, headers and bodies included, one JSON line each. |
 | `--expression <code>` | `logs add` | None | Code whose value the debug log prints. |
 | `--help`, `-h` | Every command | | Shows the help. |
 | `--version`, `-v` | `replay` alone | | Shows the version. |
@@ -75,7 +80,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
   `check` are commands, so they can't be tags.
 - A steps name is 1 to 64 letters, digits, dashes or underscores, such as `deck-bug`. It starts with a letter or
   digit.
-- A run is its number, or `last` or `previous` for the tag.
+- A run is its number, or `last` or `previous` for the tag. For `network`, `last` and `previous` count every run.
 - `logs add`, `list`, `remove` and `check` work on the project in the current folder.
 
 Replay shows lines from `print()` and from `Logger`, `os_log` and `NSLog`. Saved runs are in time order. A time
@@ -97,6 +102,7 @@ node /path/to/replay/apps/cli/dist/cli.js mcp /path/to/MyApp
 | `tail(tag, seconds, device?)` | Reads the log of the app already running on a booted simulator for `seconds` (1 to 600). `device` is the simulator's name or UDID, when several are booted. |
 | `get_run(runId)`, `list_runs(tag?)` | Reads one saved run, or lists the newest 200. |
 | `compare_runs(runA?, runB?, tag?)` | Compares two runs, by default `previous` and `last`. |
+| `get_network(run, urlContains?, status?, method?, request?)` | Lists a run's requests, at most 200, filtered; with `request`, shows that one in full, bodies included. |
 | `start_recording(tag, name)`, `stop_recording()` | Starts and saves a recording of steps. |
 | `describe_screen()`, `tap(name, confirm?)`, `type_text(text)`, `swipe(direction, name?, confirm?)` | Reads the screen or acts on it, and records the step. |
 | `start_sign_in()`, `password_step()` | Mark where the user signs in. |

@@ -1,5 +1,11 @@
 import type { NetworkEntry } from "./network-entry.js";
 
+/** How a run's notes about its requests start, so they can be found and shown with the requests. */
+export const NETWORK_NOTE = "Network log";
+
+/** How the note starts when a run's requests couldn't be recorded at all. */
+export const NETWORK_UNAVAILABLE = `${NETWORK_NOTE} unavailable:`;
+
 /**
  * What a capture recorded, oldest first, and what went wrong while recording; or, when it couldn't watch the app at
  * all, why, in one sentence for the run's notes.

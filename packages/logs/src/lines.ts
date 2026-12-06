@@ -14,9 +14,12 @@ const MAX_TEXT_LENGTH = 1000;
 // Escape sequences and other control characters would move the cursor or recolor the terminal.
 const CONTROL_CHARACTERS = /[^\P{Cc}\t\n]/gu;
 
+/** The text without control characters other than tabs and newlines. */
+export const withoutControlCharacters = (text: string) => text.replace(CONTROL_CHARACTERS, "");
+
 /** The text as Replay keeps it: no control characters, and at most MAX_TEXT_LENGTH characters. */
 export function cleanText(text: string): string {
-  const clean = text.replace(CONTROL_CHARACTERS, "");
+  const clean = withoutControlCharacters(text);
   return clean.length > MAX_TEXT_LENGTH ? `${clean.slice(0, MAX_TEXT_LENGTH)}…` : clean;
 }
 
@@ -28,7 +31,8 @@ export const mergeByTime = (lines: readonly LogLine[]): LogLine[] =>
 export const displayLine = (line: LogLine) =>
   `${line.isTimeEstimated === true ? "~" : ""}${timeOfDay(line.time)} ${line.source.padEnd(5)} ${line.text}`;
 
-function timeOfDay(time: number): string {
+/** The local time of day, such as `14:02:03.120`. */
+export function timeOfDay(time: number): string {
   const date = new Date(time);
   const parts = [date.getHours(), date.getMinutes(), date.getSeconds()].map((part) => pad(part, 2));
   return `${parts.join(":")}.${pad(date.getMilliseconds(), 3)}`;

@@ -23,6 +23,9 @@ Usage:
       Show what changed between two runs, pairing lines by their label, such as subtotal:. A run is its
       number, or last or previous for the tag; the older run is the one before. --markdown prints it for
       a pull request, and --all lists the unchanged lines too.
+  replay network <run> [folder] [--url <text>] [--status <code or 4xx>] [--method <method>] [--json]
+      Show the HTTP(S) requests a launched run's app made, one line each: number, time, method, status,
+      duration and address. A run is its number, or last or previous. --json prints them in full.
   replay mcp [folder]
       Serve the tools your coding agent adds debug logs and reads runs with, over MCP on stdin and stdout.
   replay [options]

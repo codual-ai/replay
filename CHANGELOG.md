@@ -9,6 +9,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- Network logs: a launched run saves the app's HTTP(S) requests, secrets hidden (iOS simulator for now). `replay
+  network <run>` and `get_network` over MCP list them, filtered by address, status and method.
 - Password steps: Replay never types or saves a password. `password` (`start_sign_in` and `password_step` over MCP)
   marks where the user signs in on the simulator themselves; `replay run` pauses there, with no screenshots, until
   they press Enter, and a replay with no terminal stops there.

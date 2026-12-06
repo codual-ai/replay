@@ -5,6 +5,7 @@ import { compare } from "./compare.js";
 import { describeFailure } from "./describe-failure.js";
 import { logs } from "./logs.js";
 import { mcp } from "./mcp.js";
+import { network } from "./network.js";
 import { asksForHelp, reply } from "./reply.js";
 import { run } from "./run.js";
 
@@ -14,6 +15,7 @@ const COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<void>> 
   ["logs", logs],
   ["run", run],
   ["compare", compare],
+  ["network", network],
   ["mcp", mcp],
 ]);
 

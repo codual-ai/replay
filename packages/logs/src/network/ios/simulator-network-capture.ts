@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import { parseJson } from "../../json.js";
 import { parseEntries, readJsonLines } from "../entries-file.js";
-import type { NetworkReading, StartNetworkCapture } from "../network-capture.js";
+import { NETWORK_UNAVAILABLE, type NetworkReading, type StartNetworkCapture } from "../network-capture.js";
 import { netlogLibrary } from "./build-netlog.js";
 
 /**
@@ -30,8 +30,8 @@ export const startSimulatorNetworkCapture: StartNetworkCapture = async (signal) 
 /** The library's first line: whether it could watch the app's requests on this iOS. */
 const statusSchema = z.object({ netlog: z.enum(["watching", "unsupported"]) });
 
-const UNSUPPORTED = "Network log unavailable: this iOS version isn't supported yet.";
-const NOT_LOADED = "Network log unavailable: the app didn't load Replay's network library.";
+const UNSUPPORTED = `${NETWORK_UNAVAILABLE} this iOS version isn't supported yet.`;
+const NOT_LOADED = `${NETWORK_UNAVAILABLE} the app didn't load Replay's network library.`;
 
 async function readEntries(file: string): Promise<NetworkReading> {
   const [first = "", ...rest] = (await readJsonLines(file)) ?? [];

@@ -7,6 +7,7 @@ import { debugLogRequestSchema } from "./debug-logs/debug-log-request.js";
 import { addedReport, listReport, removalReport } from "./debug-logs/debug-log-text.js";
 import { addDebugLog, listDebugLogs, removeDebugLogs } from "./debug-logs/debug-logs.js";
 import { LANGUAGE_NAMES } from "./debug-logs/languages.js";
+import { registerNetworkTool } from "./network/network-tool.js";
 import { recordAttached } from "./record/record-attached.js";
 import { recordLaunch } from "./record/record-launch.js";
 import { type ListedRun, listRuns, readRun, runTitle } from "./runs.js";
@@ -106,6 +107,7 @@ export function registerTools(server: McpServer, folder: string): void {
       }),
   );
   registerCompareTool(server, folder);
+  registerNetworkTool(server, folder);
   registerStepTools(server, folder);
   registerDebugLogTools(server, folder);
 }

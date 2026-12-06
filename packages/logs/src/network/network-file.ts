@@ -7,6 +7,10 @@ import { redactEntry } from "./redact-entry.js";
 
 const NETWORK_FILE = "network.jsonl";
 
+/** Where a run's requests are saved. */
+export const networkFile = (folder: string, id: number) =>
+  path.join(folder, ".replay", runSubfolder(id), NETWORK_FILE);
+
 /** Saves the run's requests, redacted with `secrets`, as JSON lines in `.replay/runs/<id>/network.jsonl`. */
 export async function saveNetwork(
   folder: string,

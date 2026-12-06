@@ -1,5 +1,5 @@
 import { errorText } from "../error-text.js";
-import type { NetworkCapture, StartNetworkCapture } from "./network-capture.js";
+import { NETWORK_NOTE, type NetworkCapture, type StartNetworkCapture } from "./network-capture.js";
 import type { NetworkEntry } from "./network-entry.js";
 import { saveNetwork } from "./network-file.js";
 
@@ -21,6 +21,7 @@ export function recordNetwork(
   startCapture: StartNetworkCapture,
   { note, onStatus, secrets = [] }: RecordingOptions,
 ) {
+  const noteNetwork = (text: string) => note(`${NETWORK_NOTE}: ${text}`);
   let capture: NetworkCapture | undefined;
   let entries: NetworkEntry[] = [];
   return {
@@ -31,7 +32,7 @@ export function recordNetwork(
         return capture.environment;
       } catch (error) {
         signal?.throwIfAborted();
-        note(`Couldn't record the app's requests: ${errorText(error)}`);
+        noteNetwork(`couldn't record the app's requests: ${errorText(error)}`);
         return {};
       }
     },
@@ -48,10 +49,10 @@ export function recordNetwork(
         }
         entries = reading.entries.slice(0, MAX_ENTRIES);
         if (reading.entries.length > MAX_ENTRIES)
-          note(`Kept the app's first ${MAX_ENTRIES} requests; later ones were left out.`);
-        for (const text of reading.notes) note(text);
+          noteNetwork(`kept the app's first ${MAX_ENTRIES} requests; later ones were left out.`);
+        for (const text of reading.notes) noteNetwork(text);
       } catch (error) {
-        note(`Couldn't read the app's requests: ${errorText(error)}`);
+        noteNetwork(`couldn't read the app's requests: ${errorText(error)}`);
       }
     },
     /** Saves the requests with the run, as `.replay/runs/<id>/network.jsonl`. */

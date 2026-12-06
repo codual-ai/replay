@@ -149,7 +149,7 @@ describe("recording a run's requests", () => {
     await recording.stop();
     await recording.save(folder, 2);
     expect(stops).toEqual(["stopped"]);
-    expect(notes).toEqual(["1 recorded requests couldn't be read."]);
+    expect(notes).toEqual(["Network log: 1 recorded requests couldn't be read."]);
     expect((await readSaved(folder, 2))[0].request.headers.Authorization).toBe("[secret]");
     expect(await readFile(savedFile(folder, 2), "utf8")).not.toContain(TOKEN);
   });
@@ -162,7 +162,7 @@ describe("recording a run's requests", () => {
     await recording.start();
     await recording.stop();
     await recording.save(folder, 1);
-    expect(notes).toEqual(["Kept the app's first 2000 requests; later ones were left out."]);
+    expect(notes).toEqual(["Network log: kept the app's first 2000 requests; later ones were left out."]);
     expect(await readSaved(folder, 1)).toHaveLength(2_000);
   });
 
@@ -191,7 +191,7 @@ describe("recording a run's requests", () => {
     );
     expect(await recording.start()).toEqual({});
     await recording.stop();
-    expect(notes).toEqual(["Couldn't record the app's requests: no compiler"]);
+    expect(notes).toEqual(["Network log: couldn't record the app's requests: no compiler"]);
   });
 
   it("stops the run when it is stopped while the capture starts", async () => {
@@ -220,7 +220,7 @@ describe("recording a run's requests", () => {
     );
     await recording.start();
     await recording.stop();
-    expect(notes).toEqual(["Couldn't read the app's requests: file gone"]);
+    expect(notes).toEqual(["Network log: couldn't read the app's requests: file gone"]);
     const folder = await tempFolder();
     await writeFile(path.join(folder, ".replay"), "a file, not a folder");
     await recording.save(folder, 1);
