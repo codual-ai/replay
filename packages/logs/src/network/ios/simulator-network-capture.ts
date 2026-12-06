@@ -1,0 +1,44 @@
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { z } from "zod";
+import { parseJson } from "../../json.js";
+import { parseEntries, readJsonLines } from "../entries-file.js";
+import type { NetworkReading, StartNetworkCapture } from "../network-capture.js";
+import { netlogLibrary } from "./build-netlog.js";
+
+/**
+ * Records the requests of the app launched on the simulator: the app loads Replay's library, which writes each of
+ * its HTTP(S) requests to a file on this Mac. Only that app loads it; nothing else on the simulator changes.
+ */
+export const startSimulatorNetworkCapture: StartNetworkCapture = async (signal) => {
+  const library = await netlogLibrary(signal);
+  const scratch = await mkdtemp(path.join(tmpdir(), "replay-network-"));
+  const file = path.join(scratch, "network.jsonl");
+  return {
+    environment: { DYLD_INSERT_LIBRARIES: library, CODUAL_REPLAY_NETLOG: file },
+    stop: async () => {
+      try {
+        return await readEntries(file);
+      } finally {
+        await rm(scratch, { recursive: true, force: true });
+      }
+    },
+  };
+};
+
+/** The library's first line: whether it could watch the app's requests on this iOS. */
+const statusSchema = z.object({ netlog: z.enum(["watching", "unsupported"]) });
+
+const UNSUPPORTED = "Network log unavailable: this iOS version isn't supported yet.";
+const NOT_LOADED = "Network log unavailable: the app didn't load Replay's network library.";
+
+async function readEntries(file: string): Promise<NetworkReading> {
+  const [first = "", ...rest] = (await readJsonLines(file)) ?? [];
+  const status = statusSchema.safeParse(parseJson(first));
+  if (!status.success) return { kind: "unavailable", reason: NOT_LOADED };
+  if (status.data.netlog === "unsupported") return { kind: "unavailable", reason: UNSUPPORTED };
+  const { entries, unreadable } = parseEntries(rest);
+  const notes = unreadable === 0 ? [] : [`${unreadable} recorded requests couldn't be read.`];
+  return { kind: "recorded", entries, notes };
+}

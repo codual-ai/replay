@@ -15,6 +15,7 @@ import {
   listedDevices,
   logEvent,
   logStream,
+  NETWORK_WATCHED,
   OWN_UDID,
   SIMULATOR_NAME,
 } from "./helpers/simulator.js";
@@ -42,6 +43,7 @@ describe("the agent's tools", () => {
       {
         call: ["xcrun", "simctl", "launch"],
         stdout: `${BUNDLE_ID}: 42\r\n[TASK-123] cart total: 42\r\nunrelated\r\n[TASK-1234] look-alike\r\n`,
+        writesFileNamedBy: NETWORK_WATCHED,
       },
     ]);
     const client = await connect(folder);

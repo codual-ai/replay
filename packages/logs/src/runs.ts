@@ -53,6 +53,9 @@ const HEADER_BYTES = 16_384;
 /** Where a folder's runs are kept. */
 export const runsFolder = (folder: string) => path.join(folder, ".replay", "runs");
 
+/** Where a run's other files, such as its screenshots, are kept, relative to the `.replay` folder. */
+export const runSubfolder = (id: number) => path.join("runs", String(id));
+
 /** The file a run is saved in. */
 export const runPath = (folder: string, id: number) => path.join(runsFolder(folder), `${id}.log`);
 

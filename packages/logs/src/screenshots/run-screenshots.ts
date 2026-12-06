@@ -4,6 +4,7 @@ import path from "node:path";
 import type { Simulator } from "@codual/runner";
 import { replaySubfolderInside } from "../debug-logs/project-file.js";
 import { errorText } from "../error-text.js";
+import { runSubfolder } from "../runs.js";
 import { shrinkToWidth } from "./layout.js";
 import { encodePng, readPngFile } from "./png.js";
 
@@ -19,8 +20,6 @@ export const MOMENT_TEXT: Record<Moment, string> = {
 
 /** Saved screenshots are scaled down to at most this wide, so a run's two stay small. */
 const MAX_WIDTH = 400;
-
-const runSubfolder = (id: number) => path.join("runs", String(id));
 
 /** Where a run's screenshot of a moment is saved, relative to the app's folder. */
 export const screenshotFile = (id: number, moment: Moment) =>

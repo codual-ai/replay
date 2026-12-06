@@ -29,6 +29,8 @@ export interface CaptureContext {
 interface Capture {
   simulator: Simulator;
   bundleId: string;
+  /** Variables added to the app's environment. */
+  environment: Readonly<Record<string, string>>;
   tag: Tag;
   log: ToolProcess;
   lines: Collector;
@@ -43,7 +45,7 @@ export type Launched<T> = { result: T } & Pick<AppRun, "pid" | "launchedAt" | "e
  * Takes the end screenshot while the app still runs, then quits it.
  */
 export async function captureLaunch<T>(
-  { simulator, bundleId, tag, log, lines, screenshots }: Capture,
+  { simulator, bundleId, environment, tag, log, lines, screenshots }: Capture,
   capturing: Capturing<T>,
   { signal, hurry, onStatus }: RecordOptions,
 ): Promise<Launched<T>> {
@@ -52,11 +54,15 @@ export async function captureLaunch<T>(
   let hasLaunched = false;
   let pid: number | undefined;
   const launchedAt = Date.now();
-  const launch = simulator.launch(bundleId, (raw) => {
-    hasLaunched = true;
-    pid = launchedPid(raw, bundleId) ?? pid;
-    lines.add(appOutputLine(raw, tag, Date.now()));
-  });
+  const launch = simulator.launch(
+    bundleId,
+    (raw) => {
+      hasLaunched = true;
+      pid = launchedPid(raw, bundleId) ?? pid;
+      lines.add(appOutputLine(raw, tag, Date.now()));
+    },
+    { environment },
+  );
   // Once the app has quit, the screen is the home screen, not the app's.
   void launch.exited.then(() => screenshots.stop());
   onStatus?.(`Showing lines with [${tag}].`);

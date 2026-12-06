@@ -108,6 +108,29 @@ The main entry is what the `replay` command is built from. It isn't documented y
 - `addDebugLog`, `listDebugLogs` and `removeDebugLogs` add tagged log lines to source files and take them out.
 - `registerTools(server, folder)` adds the agent's tools to an MCP server you create.
 
+### Network requests
+
+A launched run also saves the app's HTTP(S) requests as `.replay/runs/<n>/network.jsonl`: one JSON line per
+request, with its method, address, status, headers, bodies (each cut to 64 KB, with a `truncated` flag) and
+timing, or the error when it failed. Only the app Replay launches is recorded, and only while Replay runs it.
+
+Before anything is saved, the values of `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization` and any
+header naming a token, key or secret become `[secret]`, and the rest goes through `redacted`. Pass the values to
+hide everywhere else, such as a token sent in a body, as `secrets` to `recordLaunch`.
+
+What's covered:
+
+- iOS simulator: the app's `URLSession` data and upload requests, whichever API made them, through a small
+  library Replay builds with Xcode the first time and loads into the launched app only. It only watches: every
+  request still goes through the app's own session, settings, delegate and certificate checks. React Native apps
+  use the same requests, so they are likely covered too.
+- What a recorded request leaves out: a body the app sends as a stream, the headers its session adds (such as
+  cookies), and the steps of a redirect: a redirected request is one entry, with the address asked for and the
+  final response. The library watches the simulator's own internal task methods; if an iOS release renames them,
+  the app runs as usual and no requests are recorded.
+- Not yet: WebSockets, downloads and background sessions (the app's own work goes on unchanged), Android,
+  Flutter's own networking, and real phones.
+
 It runs apps with [`@codual/runner`](https://www.npmjs.com/package/@codual/runner), on a simulator of its own
 named `Codual Replay iPhone`.
 

@@ -193,7 +193,7 @@ In your app's folder:
 | `.replay/steps/<name>.json` | Recorded steps. | Commit it with the bug. |
 | `.replay/debug-logs.json` | The debug logs Replay added. | Not ignored by Replay. |
 | `.replay/runs/<n>.log` | A run's tagged lines. | Kept out. |
-| `.replay/runs/<n>/` | A launched run's screenshots (`first-log.png`, `end.png`), and `crash.ips` when the app crashed. | Kept out. |
+| `.replay/runs/<n>/` | A launched run's screenshots (`first-log.png`, `end.png`), its requests (`network.jsonl`, secrets hidden), and `crash.ips` when the app crashed. | Kept out. |
 | `.replay/screenshots/` | The screen a replay stopped on. | Kept out. |
 | `.replay/compare/<a>-<b>.png` | Two runs' screenshots side by side. | Kept out. |
 
@@ -205,8 +205,8 @@ On your Mac:
 
 - A simulator named `Codual Replay iPhone`. Replay creates it the first time it launches your app, and launches
   and taps only there. It never changes a simulator of yours; `--attach` and `tail` only read the log of one.
-- A cache folder, `~/Library/Caches/codual-replay`, with builds of your app and of Replay's helper. Set
-  `REPLAY_CACHE_DIR` to use another folder.
+- A cache folder, `~/Library/Caches/codual-replay`, with builds of your app, of Replay's helper and of the
+  library that records your app's requests. Set `REPLAY_CACHE_DIR` to use another folder.
 - A lock file, `~/Library/Caches/codual-runner/locks/replay.lock`.
 
 To remove the simulator and the cache:

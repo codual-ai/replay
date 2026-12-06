@@ -13,6 +13,7 @@ import {
   listedDevices,
   logEvent,
   logStream,
+  NETWORK_WATCHED,
   OWN_UDID,
 } from "./helpers/simulator.js";
 
@@ -78,7 +79,7 @@ describe("recording a launch", () => {
     await fakeTools([
       ...replies,
       logStream(events),
-      { call: ["xcrun", "simctl", "launch"], stdout: "Shop: 42\n" },
+      { call: ["xcrun", "simctl", "launch"], stdout: "Shop: 42\n", writesFileNamedBy: NETWORK_WATCHED },
     ]);
     const statuses: string[] = [];
     const run = await recordLaunch(folder, tag, { onStatus: (text) => statuses.push(text) });
@@ -87,6 +88,57 @@ describe("recording a launch", () => {
     expect((await readRun(folder, run.id)).notes).toEqual(run.notes);
     expect(statuses.filter((text) => text.startsWith("The run is full"))).toEqual([
       "The run is full at 5000 lines; later lines are counted, not kept.",
+    ]);
+  });
+
+  it("saves the app's requests with the run, with the listed secrets hidden", async () => {
+    const { folder, replies } = await buildableApp();
+    const request = {
+      startedAt: 1,
+      durationMs: 2,
+      method: "POST",
+      url: "https://shop.example/pay?key=sk_live_1",
+      request: { headers: { Authorization: "[secret]" } },
+      outcome: { kind: "response", status: 201, headers: {} },
+    };
+    await fakeTools([
+      ...replies,
+      logStream([]),
+      {
+        call: ["xcrun", "simctl", "launch"],
+        stdout: "Shop: 42\n",
+        writesFileNamedBy: {
+          variable: "SIMCTL_CHILD_CODUAL_REPLAY_NETLOG",
+          text: `{"netlog":"watching"}\n${JSON.stringify(request)}\n`,
+        },
+      },
+    ]);
+    const run = await recordLaunch(folder, tag, { secrets: ["sk_live_1"] });
+    const saved = await readFile(
+      path.join(folder, ".replay", "runs", String(run.id), "network.jsonl"),
+      "utf8",
+    );
+    expect(JSON.parse(saved)).toEqual({ ...request, url: "https://shop.example/pay?key=[secret]" });
+    expect(run.notes).toEqual([]);
+  });
+
+  it("notes in the run when the app's requests couldn't be watched on its iOS", async () => {
+    const { folder, replies } = await buildableApp();
+    await fakeTools([
+      ...replies,
+      logStream([]),
+      {
+        call: ["xcrun", "simctl", "launch"],
+        stdout: "Shop: 42\n",
+        writesFileNamedBy: {
+          variable: "SIMCTL_CHILD_CODUAL_REPLAY_NETLOG",
+          text: '{"netlog":"unsupported"}\n',
+        },
+      },
+    ]);
+    const run = await recordLaunch(folder, tag);
+    expect((await readRun(folder, run.id)).notes).toEqual([
+      "Network log unavailable: this iOS version isn't supported yet.",
     ]);
   });
 
@@ -111,7 +163,12 @@ describe("recording a launch", () => {
         exitCode: 1,
         hangMs: 500,
       },
-      { call: ["xcrun", "simctl", "launch"], stdout: "[TASK-123] cart total: 42\r\n", hangMs: 60_000 },
+      {
+        call: ["xcrun", "simctl", "launch"],
+        stdout: "[TASK-123] cart total: 42\r\n",
+        hangMs: 60_000,
+        writesFileNamedBy: NETWORK_WATCHED,
+      },
     ]);
     const statuses: string[] = [];
     const run = await recordLaunch(folder, tag, { onStatus: (text) => statuses.push(text) });

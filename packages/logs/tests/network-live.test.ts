@@ -1,0 +1,90 @@
+import { execFile } from "node:child_process";
+import { copyFile, mkdir } from "node:fs/promises";
+import path from "node:path";
+import { connect } from "node:tls";
+import { promisify } from "node:util";
+import { describe, expect, it } from "vitest";
+import { startSimulatorNetworkCapture } from "../src/network/ios/simulator-network-capture.js";
+import { tempFolder } from "./helpers/fake-tools.js";
+
+// Builds a small app, runs it on a booted simulator of yours without and then with Replay's network library, and
+// checks that it behaves the same and that its requests are recorded. It needs the internet, so it only runs when
+// asked, with a simulator you can spare: REPLAY_NETWORK_SIMULATOR=<udid> pnpm test network-live
+const UDID = process.env.REPLAY_NETWORK_SIMULATOR;
+const BUNDLE_ID = "ai.codual.netcheck";
+const FIXTURE = path.join(import.meta.dirname, "fixtures", "network-app");
+const TOOL_TIMEOUT_MS = 120_000;
+const FIVE_MINUTES_MS = 300_000;
+const run = promisify(execFile);
+
+describe.skipIf(UDID === undefined)("the network library in a real app", () => {
+  it(
+    "records the app's requests, secret headers hidden, without changing what the app sees",
+    async () => {
+      const udid = UDID ?? "";
+      await installApp(udid);
+      const environment = { PINNED_SUBJECT: await serverName("httpbin.org") };
+      const without = await launchApp(udid, environment);
+      const capture = await startSimulatorNetworkCapture();
+      const watched = await launchApp(udid, { ...environment, ...capture.environment });
+      const reading = await capture.stop();
+      const entries = reading.kind === "recorded" ? reading.entries : [];
+
+      expect(watched).toEqual(without);
+      expect(without).toContain("PINNED OTHER NSURLErrorDomain -999");
+      expect(without).toContain("WS ping");
+      const post = entries.find((entry) => entry.method === "POST" && entry.request.body?.kind === "text");
+      expect(post?.request.headers.Authorization).toBe("[secret]");
+      expect(entries.map((entry) => entry.url)).toEqual(
+        expect.arrayContaining(["https://httpbin.org/get?item=42", "https://httpbin.org/bytes/100"]),
+      );
+      expect(
+        entries.some(
+          (entry) => entry.request.body?.kind === "text" && entry.request.body.text === "uploaded",
+        ),
+      ).toBe(true);
+      expect(entries.some((entry) => entry.url.startsWith("wss:"))).toBe(false);
+    },
+    FIVE_MINUTES_MS,
+  );
+});
+
+async function installApp(udid: string): Promise<void> {
+  const app = path.join(await tempFolder(), "NetApp.app");
+  await mkdir(app);
+  await copyFile(path.join(FIXTURE, "Info.plist"), path.join(app, "Info.plist"));
+  const swiftc = ["--sdk", "iphonesimulator", "swiftc", "-parse-as-library"];
+  const target = ["-target", "arm64-apple-ios17.0-simulator"];
+  await tool([...swiftc, ...target, path.join(FIXTURE, "main.swift"), "-o", path.join(app, "NetApp")]);
+  await tool(["codesign", "--force", "--sign", "-", app]);
+  await tool(["simctl", "install", udid, app]);
+}
+
+/** The app's [NETCHECK] lines from one launch, with these variables added to its environment. */
+async function launchApp(udid: string, environment: Record<string, string>): Promise<string[]> {
+  const child = Object.fromEntries(
+    Object.entries(environment).map(([name, value]) => [`SIMCTL_CHILD_${name}`, value]),
+  );
+  const launch = ["simctl", "launch", "--console-pty", "--terminate-running-process", udid, BUNDLE_ID];
+  const output = await tool(launch, { ...process.env, ...child });
+  return output
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith("[NETCHECK] "))
+    .map((line) => line.slice("[NETCHECK] ".length));
+}
+
+async function tool(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<string> {
+  const { stdout } = await run("xcrun", args, { env, timeout: TOOL_TIMEOUT_MS });
+  return stdout;
+}
+
+/** The name on the server's certificate, which the app's pinned session accepts and no other. */
+function serverName(host: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const socket = connect(443, host, { servername: host }, () => {
+      resolve(String(socket.getPeerCertificate().subject.CN));
+      socket.end();
+    });
+    socket.on("error", reject);
+  });
+}

@@ -36,6 +36,12 @@ export const logStream = (events: readonly string[], udid = OWN_UDID): FakeReply
   hangMs: 60_000,
 });
 
+/** What a launch reply writes for an app whose requests Replay's network library watches. */
+export const NETWORK_WATCHED = {
+  variable: "SIMCTL_CHILD_CODUAL_REPLAY_NETLOG",
+  text: '{"netlog":"watching"}\n',
+};
+
 /** An app folder with a project, and the fake replies that build it and give Replay its own simulator. */
 export async function buildableApp(): Promise<{ folder: string; replies: FakeReply[] }> {
   const folder = await tempFolder();
@@ -60,6 +66,7 @@ export async function buildableApp(): Promise<{ folder: string; replies: FakeRep
     ]),
     { call: ["xcodebuild", "-list"], stdout: JSON.stringify({ project: { schemes: ["Shop"] } }) },
     { call: ["xcodebuild", "-showBuildSettings"], stdout: JSON.stringify(settings) },
+    { call: ["xcrun", "--sdk", "iphonesimulator", "clang"], writesLastArgument: "a library" },
   ];
   return { folder, replies };
 }

@@ -1,6 +1,8 @@
 import { findApp } from "@codual/runner";
 import type { Drive } from "../app-screen.js";
 import { type AppRun, appOutcome, savedOutcome } from "../crash/app-outcome.js";
+import { networkCaptureFor } from "../network/capture-for-device.js";
+import { recordNetwork } from "../network/network-recording.js";
 import { replayRunner } from "../replay-runner.js";
 import type { Run } from "../runs.js";
 import { runScreenshots } from "../screenshots/run-screenshots.js";
@@ -80,15 +82,18 @@ async function launchAndCapture<T>(
         options.onLine?.(line);
       },
     });
+    const network = recordNetwork(networkCaptureFor("ios-simulator"), { ...options, note: lines.note });
     const log = await startUnifiedLog(simulator.udid, tag, lines.add, signal);
     let launched: Launched<T>;
     try {
+      const environment = await network.start(signal);
       launched = await captureLaunch(
-        { simulator, bundleId: built.bundleId, tag, log, lines, screenshots },
+        { simulator, bundleId: built.bundleId, environment, tag, log, lines, screenshots },
         capturing,
         options,
       );
     } finally {
+      await network.stop();
       await log.stop(options.hurry);
     }
     const { result, ...ended } = launched;
@@ -104,6 +109,7 @@ async function launchAndCapture<T>(
     const outcome = await appOutcome(appRun, { signal: checkSignal, onStatus });
     const run = await lines.save(folder, tag, (id) => savedOutcome(folder, id, outcome));
     await screenshots.save(folder, run.id);
+    await network.save(folder, run.id);
     return { run, result };
   } finally {
     await simulator.release();

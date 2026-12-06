@@ -1,0 +1,242 @@
+// Loaded into the app Replay launches on the simulator, through DYLD_INSERT_LIBRARIES. It only watches: each
+// request still goes through the app's own session, settings, delegate and certificate checks. It sees the app's
+// data and upload tasks, whichever API made them, and appends one JSON line per finished request to the file
+// $CODUAL_REPLAY_NETLOG names. WebSocket and download tasks are left alone. Replay redacts every line again when it
+// saves the run.
+//
+// The places it watches are the simulator's own task methods, which aren't public: when a new iOS renames them,
+// nothing is hooked and the app runs as it is, with no requests recorded.
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+
+static const NSUInteger MaxBodyBytes = 64 * 1024;
+// One more than Replay keeps, so Replay can tell that some were left out.
+static const NSUInteger MaxEntries = 2001;
+static NSUInteger entryCount;
+static NSString *logPath;
+static dispatch_queue_t writeQueue;
+static char WatchKey;
+
+/** What one task has sent and received so far. */
+@interface CodualReplayNetlogWatch : NSObject
+@property NSDate *startedAt;
+@property NSData *uploaded;
+@property NSUInteger uploadedBytes;
+@property NSMutableData *received;
+@property NSUInteger receivedBytes;
+@property BOOL isRecorded;
+@end
+
+@implementation CodualReplayNetlogWatch
+@end
+
+static BOOL isWatched(id task) {
+  return [task isKindOfClass:NSURLSessionDataTask.class];
+}
+
+static CodualReplayNetlogWatch *watchOf(id task) {
+  CodualReplayNetlogWatch *watch = objc_getAssociatedObject(task, &WatchKey);
+  if (watch != nil) return watch;
+  watch = [CodualReplayNetlogWatch new];
+  watch.received = [NSMutableData data];
+  objc_setAssociatedObject(task, &WatchKey, watch, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return watch;
+}
+
+static BOOL isSecretHeader(NSString *name) {
+  NSString *lower = name.lowercaseString;
+  NSSet *always = [NSSet setWithArray:@[ @"authorization", @"cookie", @"set-cookie", @"proxy-authorization" ]];
+  return [always containsObject:lower] || [lower containsString:@"token"] || [lower containsString:@"key"] ||
+         [lower containsString:@"secret"];
+}
+
+static NSDictionary *shownHeaders(NSDictionary *headers) {
+  NSMutableDictionary *shown = [NSMutableDictionary dictionary];
+  [headers enumerateKeysAndObjectsUsingBlock:^(id name, id value, BOOL *stop) {
+    shown[[name description]] = isSecretHeader([name description]) ? @"[secret]" : [value description];
+  }];
+  return shown;
+}
+
+// A body cut at the cap may end inside a character, so up to three bytes are dropped until it reads as UTF-8.
+static NSDictionary *bodyEntry(NSData *data, NSUInteger totalBytes) {
+  NSData *kept = [data subdataWithRange:NSMakeRange(0, MIN(MaxBodyBytes, data.length))];
+  for (NSUInteger drop = 0; drop < 4 && drop <= kept.length; drop++) {
+    NSData *part = [kept subdataWithRange:NSMakeRange(0, kept.length - drop)];
+    NSString *text = [[NSString alloc] initWithData:part encoding:NSUTF8StringEncoding];
+    if (text != nil)
+      return @{@"kind" : @"text", @"text" : text, @"bytes" : @(totalBytes), @"truncated" : totalBytes > part.length ? @YES : @NO};
+    if (totalBytes == kept.length) break;
+  }
+  return @{@"kind" : @"binary", @"bytes" : @(totalBytes)};
+}
+
+static void writeLine(NSData *json) {
+  FILE *file = fopen(logPath.fileSystemRepresentation, "a");
+  if (file == NULL) return;
+  fwrite(json.bytes, 1, json.length, file);
+  fputc('\n', file);
+  fclose(file);
+}
+
+static void appendLine(NSDictionary *entry) {
+  NSData *json = [NSJSONSerialization dataWithJSONObject:entry options:0 error:nil];
+  if (json == nil) return;
+  dispatch_sync(writeQueue, ^{
+    if (entryCount >= MaxEntries) return;
+    entryCount++;
+    writeLine(json);
+  });
+}
+
+// A body sent as a stream isn't read, since the stream is the app's and can be read only once.
+static void record(NSURLSessionTask *task, CodualReplayNetlogWatch *watch, NSError *error) {
+  NSURLRequest *sent = task.originalRequest;
+  NSData *body = watch.uploaded ?: sent.HTTPBody;
+  NSUInteger bodyBytes = watch.uploaded != nil ? watch.uploadedBytes : body.length;
+  NSMutableDictionary *request = [@{@"headers" : shownHeaders(sent.allHTTPHeaderFields ?: @{})} mutableCopy];
+  if (bodyBytes > 0) request[@"body"] = bodyEntry(body, bodyBytes);
+  NSHTTPURLResponse *response = [task.response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)task.response : nil;
+  NSMutableDictionary *outcome;
+  if (error != nil || response == nil) {
+    outcome = [@{@"kind" : @"failed", @"error" : error.localizedDescription ?: @"No response."} mutableCopy];
+  } else {
+    outcome = [@{@"kind" : @"response", @"status" : @(response.statusCode),
+                 @"headers" : shownHeaders(response.allHeaderFields ?: @{})} mutableCopy];
+    if (watch.receivedBytes > 0) outcome[@"body"] = bodyEntry(watch.received, watch.receivedBytes);
+  }
+  NSDate *startedAt = watch.startedAt ?: [NSDate date];
+  appendLine(@{
+    @"startedAt" : @(floor(startedAt.timeIntervalSince1970 * 1000)),
+    @"durationMs" : @(floor(-startedAt.timeIntervalSinceNow * 1000)),
+    @"method" : sent.HTTPMethod ?: @"GET",
+    @"url" : sent.URL.absoluteString ?: @"",
+    @"request" : request,
+    @"outcome" : outcome,
+  });
+}
+
+/** A method's argument and return types, such as `v@:@@`, without the offsets its encoding also holds. */
+static NSString *typesOf(Method method) {
+  NSString *encoding = @(method_getTypeEncoding(method));
+  return [[encoding componentsSeparatedByCharactersInSet:NSCharacterSet.decimalDigitCharacterSet] componentsJoinedByString:@""];
+}
+
+/**
+ * Puts the block `wrap` makes in the method's place; the block calls the method's own code with the same values.
+ * A method that isn't there, or doesn't take and return `types`, is left alone.
+ */
+static BOOL isWatchable(Class owner, NSString *name, NSString *types) {
+  Method method = class_getInstanceMethod(owner, NSSelectorFromString(name));
+  return method != NULL && [typesOf(method) isEqualToString:types];
+}
+
+static void watchMethod(Class owner, SEL selector, NSString *types, id (^wrap)(IMP original)) {
+  Method method = class_getInstanceMethod(owner, selector);
+  if (method == NULL || ![typesOf(method) isEqualToString:types]) return;
+  method_setImplementation(method, imp_implementationWithBlock(wrap(method_getImplementation(method))));
+}
+
+/** Watching never stops the app's own work: a failure while watching only loses that request. */
+static void safely(void (^watching)(void)) {
+  @try {
+    watching();
+  } @catch (id ignored) {
+  }
+}
+
+static void watchTasks(Class taskClass) {
+  watchMethod(taskClass, NSSelectorFromString(@"_onqueue_resume"), @"v@:", ^id(IMP original) {
+    return ^(NSURLSessionTask *task) {
+      safely(^{
+        if (isWatched(task) && watchOf(task).startedAt == nil) watchOf(task).startedAt = [NSDate date];
+      });
+      ((void (*)(id, SEL))original)(task, NSSelectorFromString(@"_onqueue_resume"));
+    };
+  });
+  watchMethod(taskClass, NSSelectorFromString(@"_onqueue_didReceiveDispatchData:completion:"), @"v@:@@?", ^id(IMP original) {
+    return ^(NSURLSessionTask *task, dispatch_data_t data, id completion) {
+      safely(^{
+        if (!isWatched(task) || data == nil) return;
+        CodualReplayNetlogWatch *watch = watchOf(task);
+        watch.receivedBytes += dispatch_data_get_size(data);
+        dispatch_data_apply(data, ^bool(dispatch_data_t region, size_t offset, const void *bytes, size_t size) {
+          NSUInteger room = MaxBodyBytes - MIN(MaxBodyBytes, watch.received.length);
+          [watch.received appendBytes:bytes length:MIN(room, size)];
+          return room > size;
+        });
+      });
+      ((void (*)(id, SEL, dispatch_data_t, id))original)(
+          task, NSSelectorFromString(@"_onqueue_didReceiveDispatchData:completion:"), data, completion);
+    };
+  });
+  watchMethod(taskClass, NSSelectorFromString(@"_onqueue_didFinishWithError:"), @"v@:@", ^id(IMP original) {
+    return ^(NSURLSessionTask *task, NSError *error) {
+      safely(^{
+        // A cancelled task can be told it finished twice.
+        if (!isWatched(task) || watchOf(task).isRecorded) return;
+        CodualReplayNetlogWatch *watch = watchOf(task);
+        watch.isRecorded = YES;
+        record(task, watch, error);
+        watch.received = nil;
+        watch.uploaded = nil;
+      });
+      ((void (*)(id, SEL, NSError *))original)(task, NSSelectorFromString(@"_onqueue_didFinishWithError:"), error);
+    };
+  });
+}
+
+// An upload's body is handed to the session beside the request, so it is kept with the task.
+static id keepUpload(id task, NSData *data) {
+  safely(^{
+    if (!isWatched(task)) return;
+    watchOf(task).uploaded = [data subdataWithRange:NSMakeRange(0, MIN(MaxBodyBytes, data.length))];
+    watchOf(task).uploadedBytes = data.length;
+  });
+  return task;
+}
+
+static void watchUploads(Class sessionClass) {
+  SEL plain = @selector(uploadTaskWithRequest:fromData:);
+  watchMethod(sessionClass, plain, @"@@:@@", ^id(IMP original) {
+    return ^id(id session, NSURLRequest *request, NSData *data) {
+      return keepUpload(((id (*)(id, SEL, id, id))original)(session, plain, request, data), data);
+    };
+  });
+  SEL handled = @selector(uploadTaskWithRequest:fromData:completionHandler:);
+  watchMethod(sessionClass, handled, @"@@:@@@?", ^id(IMP original) {
+    return ^id(id session, NSURLRequest *request, NSData *data, id handler) {
+      return keepUpload(((id (*)(id, SEL, id, id, id))original)(session, handled, request, data, handler), data);
+    };
+  });
+  // What async uploads go through.
+  SEL delegated = NSSelectorFromString(@"_uploadTaskWithRequest:fromData:delegate:completionHandler:");
+  watchMethod(sessionClass, delegated, @"@@:@@@@?", ^id(IMP original) {
+    return ^id(id session, NSURLRequest *request, NSData *data, id delegate, id handler) {
+      id task = ((id (*)(id, SEL, id, id, id, id))original)(session, delegated, request, data, delegate, handler);
+      return keepUpload(task, data);
+    };
+  });
+}
+
+/** Whether every task method `watchTasks` needs is there, as it expects; without all of them it watches none. */
+static BOOL canWatchTasks(Class taskClass) {
+  return isWatchable(taskClass, @"_onqueue_resume", @"v@:") &&
+         isWatchable(taskClass, @"_onqueue_didReceiveDispatchData:completion:", @"v@:@@?") &&
+         isWatchable(taskClass, @"_onqueue_didFinishWithError:", @"v@:@");
+}
+
+// The file's first line tells Replay whether requests are watched, so no requests and no watching read differently.
+__attribute__((constructor)) static void startNetlog(void) {
+  const char *path = getenv("CODUAL_REPLAY_NETLOG");
+  if (path == NULL) return;
+  logPath = [NSString stringWithUTF8String:path];
+  writeQueue = dispatch_queue_create("ai.codual.replay.netlog", DISPATCH_QUEUE_SERIAL);
+  Class taskClass = objc_getClass("__NSCFLocalDataTask");
+  Class sessionClass = objc_getClass("__NSURLSessionLocal");
+  BOOL canWatch = taskClass != nil && sessionClass != nil && canWatchTasks(taskClass);
+  writeLine([canWatch ? @"{\"netlog\":\"watching\"}" : @"{\"netlog\":\"unsupported\"}" dataUsingEncoding:NSUTF8StringEncoding]);
+  if (!canWatch) return;
+  watchTasks(taskClass);
+  watchUploads(sessionClass);
+}

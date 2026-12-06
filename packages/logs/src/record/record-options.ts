@@ -11,4 +11,6 @@ export interface RecordOptions {
   seconds?: number;
   /** Cuts stopping short: the log isn't waited for and tools are killed at once. The run is still saved. */
   hurry?: AbortSignal;
+  /** Values, such as a token, written as `[secret]` in the app's saved requests. */
+  secrets?: readonly string[];
 }
