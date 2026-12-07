@@ -95,8 +95,7 @@ It guesses nothing, so these stay:
 - A user name outside a home folder's path.
 - The rest of another user's name after a space.
 - A URL-encoded path (`%2FUsers%2F…`).
-
-A web address holding `/users/<id>` loses that part too.
+- A path inside a web address, such as `https://api.example.com/users/42/orders`.
 
 ## The rest of the library
 

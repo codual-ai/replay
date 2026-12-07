@@ -146,6 +146,28 @@ describe("redacting text", () => {
     expect(redacted(other)).toBe(other);
   });
 
+  it("keeps the paths of web addresses, and hides a home folder at a path's start", () => {
+    const addresses = [
+      "GET https://api.example.com/users/42/orders",
+      "https://api.example.com/v1/Users/maya",
+      String.raw`{"url":"https:\/\/api.example.com\/users\/42"}`,
+      "/api/users/42 and ~/users/x",
+      "https://[2001:db8::1]/users/42/orders",
+      "https://api.example.com/v1//users/42/orders",
+    ];
+    for (const text of addresses) expect(redacted(text)).toBe(text);
+    expect(redacted("crash at /Users/maya/Library/Shop (/Users/maya/x) '/Users/maya/y'")).toBe(
+      "crash at ~/Library/Shop (~/x) '~/y'",
+    );
+    expect(
+      redacted(String.raw`{"message":"failed
+/Users/maya/Shop/main.swift	/Users/maya/x"}`),
+    ).toBe(
+      String.raw`{"message":"failed
+~/Shop/main.swift	~/x"}`,
+    );
+  });
+
   it("finds home folders written with JSON's slashes, as a raw crash report has them", async () => {
     expect(redacted(String.raw`{"procPath":"\/Users\/maya\/Library\/Shop","next":"\/Users\/maya"}`)).toBe(
       String.raw`{"procPath":"~\/Library\/Shop","next":"~"}`,

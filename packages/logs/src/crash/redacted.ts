@@ -5,6 +5,12 @@ const SECRET_MARK = "[secret]";
 const REGEX_SYNTAX = /[.*+?^${}()|[\]\\]/g;
 /** What a folder's name stops at in text, inside a character class: a slash, a space, a quote, `)`, `:` or `;`. */
 const NAME_END = String.raw`/\\\s"'):;`;
+/**
+ * Where a home folder's path can start: at the text's start, after a space, quote, bracket or JSON's `\n`, `\r` or
+ * `\t`, or after `file://`. Never right after a character of a web address's host or path, or after a slash that
+ * follows one, so `https://api.example.com/users/42` and `…/v1//users/42` keep their paths.
+ */
+const PATH_START = String.raw`(?<=^|[^\w.~%\\\]-]|\\[nrt])(?<![\w.~%\]-]/)`;
 /** `/Users/<name>`, with its slashes plain or as JSON writes them (`\/`). */
 const SOMEONES_HOME = String.raw`\\?/Users\\?/[^${NAME_END}]+`;
 
@@ -14,8 +20,8 @@ const SOMEONES_HOME = String.raw`\\?/Users\\?/[^${NAME_END}]+`;
  * case, with plain slashes or JSON's `\/`: this Mac's own by its whole path, anyone else's as `/Users/<name>`.
  *
  * Nothing is guessed. A secret that isn't listed stays, as does a user name outside a home folder's path, the
- * rest of another user's name after a space, and a path written URL-encoded (`%2FUsers%2F…`). A web address
- * holding `/users/<id>` loses that part too. Throws when `secrets` isn't a list of strings.
+ * rest of another user's name after a space, a path written URL-encoded (`%2FUsers%2F…`), and a path inside a web
+ * address, such as `https://api.example.com/users/42`. Throws when `secrets` isn't a list of strings.
  */
 export function redacted(text: string, secrets: readonly string[] = []): string {
   return withoutSecrets(text, strings(secrets, "secrets")).replaceAll(homeFolders(), "~");
@@ -49,5 +55,5 @@ function homeFolders(): RegExp {
   // A home of "/", as some containers have, names nothing to hide.
   const forms = home.length > 1 ? [home, home.replaceAll("/", "\\/")] : [];
   const own = forms.map((form) => `${form.replace(REGEX_SYNTAX, "\\$&")}(?=[${NAME_END}]|$)`);
-  return new RegExp([...own, SOMEONES_HOME].join("|"), "gi");
+  return new RegExp(`${PATH_START}(?:${[...own, SOMEONES_HOME].join("|")})`, "gi");
 }
