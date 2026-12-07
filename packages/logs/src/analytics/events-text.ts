@@ -1,5 +1,5 @@
 import { timeOfDay, withoutControlCharacters } from "../lines.js";
-import type { AnalyticsEvent } from "./analytics-event.js";
+import { type AnalyticsEvent, originText } from "./analytics-event.js";
 import type { CheckResult } from "./event-checks.js";
 import type { RunEvents } from "./read-events.js";
 
@@ -20,22 +20,21 @@ export const matchingEvents = ({ events }: RunEvents, { nameContains }: EventFil
   events.filter((event) => nameContains === undefined || event.name.includes(nameContains));
 
 /**
- * The run's events grouped by name, in the order each name first came, with its count and the requests it came in:
- * `app.search:cancel ×2  #5 #9`. Notes come first. With `maxLines`, the rest are counted, not shown.
+ * The run's events grouped by name, in the order each name first came, with its count and the requests or lines it
+ * came from: `app.search:cancel ×2  #5 #9`. Notes come first. With `maxLines`, the rest are counted, not shown.
  */
 export function eventGroups(run: RunEvents, filter: EventFilter, maxLines = Infinity): string[] {
-  const groups = new Map<string, { count: number; requests: Set<number> }>();
+  const groups = new Map<string, { count: number; origins: Set<string> }>();
   for (const { name, from } of matchingEvents(run, filter)) {
-    const group = groups.get(name) ?? { count: 0, requests: new Set<number>() };
+    const group = groups.get(name) ?? { count: 0, origins: new Set<string>() };
     group.count++;
-    group.requests.add(from.request);
+    group.origins.add(originText(from));
     groups.set(name, group);
   }
   let width = 0;
   for (const name of groups.keys()) width = Math.min(MAX_PADDED_NAME, Math.max(width, oneLine(name).length));
-  const lines = [...groups].map(([name, { count, requests }]) => {
-    const numbers = [...requests].map((request) => `#${request}`).join(" ");
-    return `${oneLine(name).padEnd(width)} ×${count}  ${numbers}`;
+  const lines = [...groups].map(([name, { count, origins }]) => {
+    return `${oneLine(name).padEnd(width)} ×${count}  ${[...origins].join(" ")}`;
   });
   return withNotes(run, lines, maxLines);
 }
@@ -74,7 +73,7 @@ function eventLine({ name, properties, sentAt, from }: AnalyticsEvent): string {
     ([key, value]) => `${oneLine(key)}=${shortened(oneLine(valueText(value)))}`,
   );
   return shortened(
-    [`#${from.request}`, timeOfDay(sentAt), oneLine(name), ...values].join(" "),
+    [originText(from), timeOfDay(sentAt), oneLine(name), ...values].join(" "),
     MAX_LINE_LENGTH,
   );
 }

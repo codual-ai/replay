@@ -4,7 +4,7 @@ import { hasCode } from "../has-code.js";
 import { parseJson } from "../json.js";
 import { HIDDEN_MARK } from "../network/personal-text.js";
 import { describeIssues } from "../settings/project-settings.js";
-import type { AnalyticsEvent } from "./analytics-event.js";
+import { type AnalyticsEvent, originsText, originText } from "./analytics-event.js";
 import { fieldPath } from "./analytics-settings.js";
 import { valueAt } from "./field-path.js";
 import type { RunEvents } from "./read-events.js";
@@ -124,11 +124,8 @@ const withValues = (expected: Expected) =>
     ? ""
     : ` with ${expected.map(([path, value]) => `${path}=${JSON.stringify(value)}`).join(", ")}`;
 
-const requestList = (events: readonly AnalyticsEvent[]) => {
-  const numbers = [...new Set(events.map(({ from }) => `#${from.request}`))];
-  if (numbers.length === 0) return "";
-  return ` (${numbers.length === 1 ? "request" : "requests"} ${numbers.join(", ")})`;
-};
+const requestList = (events: readonly AnalyticsEvent[]) =>
+  events.length === 0 ? "" : ` (${originsText(events.map(({ from }) => from))})`;
 
 /** The same event fired with other values: which, and whether a value was hidden, so it couldn't be compared. */
 function others(rest: readonly AnalyticsEvent[], expected: Expected): string {
@@ -137,7 +134,7 @@ function others(rest: readonly AnalyticsEvent[], expected: Expected): string {
     const values = expected
       .filter(([path, value]) => valueAt(event.properties, path) !== value)
       .map(([path]) => valueText(path, valueAt(event.properties, path)));
-    return `${values.join(", ")} (#${event.from.request})`;
+    return `${values.join(", ")} (${originText(event.from)})`;
   });
   const more = rest.length > shown.length ? `, and ${rest.length - shown.length} more` : "";
   const hidden = expected.filter(([path, value]) =>

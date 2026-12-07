@@ -1,6 +1,7 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { originText } from "../src/analytics/analytics-event.js";
 import { readEvents } from "../src/analytics/read-events.js";
 import type { Body, NetworkEntry } from "../src/network/network-entry.js";
 import { networkFile, saveNetwork } from "../src/network/network-file.js";
@@ -77,7 +78,7 @@ describe("analytics events from a run's requests", () => {
     const { id, events, notes } = await readEvents(folder, "last");
     expect(id).toBe(1);
     expect(notes).toEqual([]);
-    expect(events.map(({ name, from }) => `${name} #${from.request}`)).toEqual([
+    expect(events.map(({ name, from }) => `${name} ${originText(from)}`)).toEqual([
       "app.search:start #1",
       "app.search:results #3",
       "app.search:cancel #4",
@@ -172,10 +173,10 @@ describe("analytics events from a run's requests", () => {
       ],
     );
     const { events } = await readEvents(folder, 1);
-    expect(events.map(({ name, properties, from }) => [name, properties, from.request])).toEqual([
-      ["fold_completed", { steps: 32, deck: "daily" }, 1],
-      ["deck_opened", { deck: "daily" }, 1],
-      ["level_up", { level: 3 }, 3],
+    expect(events.map(({ name, properties, from }) => [name, properties, originText(from)])).toEqual([
+      ["fold_completed", { steps: 32, deck: "daily" }, "#1"],
+      ["deck_opened", { deck: "daily" }, "#1"],
+      ["level_up", { level: 3 }, "#3"],
     ]);
   });
 
@@ -234,7 +235,7 @@ describe("analytics events from a run's requests", () => {
 
   it("needs an analytics section, and names each bad field in it", async () => {
     await expect(readEvents(await runWith({}, []), 1)).rejects.toThrow(
-      "replay.json has no analytics section, so Replay doesn't know which requests are events.",
+      "replay.json has no analytics section, so Replay doesn't know which requests or lines are events.",
     );
     const bad = await runWith(
       {

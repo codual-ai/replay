@@ -84,9 +84,30 @@ const requestEventsSchema = requestEventsInput.transform((input, context): Reque
   return { ...rest, body, name };
 });
 
-/** Which requests carry events, and where in their bodies each event's name and properties are. */
-export const analyticsSettingsSchema = z.strictObject({
-  requests: z.array(requestEventsSchema).min(1).max(MAX_REQUEST_KINDS),
-});
+/**
+ * Log lines that print an event, after `marker`: `json`, an object with the name and properties at these paths, or
+ * `name-json`, the name, then a JSON object of its properties, if any.
+ */
+const lineEventsSchema = z.discriminatedUnion("format", [
+  z.strictObject({
+    marker: z.string().min(1).max(64),
+    format: z.literal("json"),
+    name: z.union([fieldPath, z.array(fieldPath).min(1).max(MAX_NAME_PATHS)]),
+    properties: fieldPath.optional(),
+  }),
+  z.strictObject({ marker: z.string().min(1).max(64), format: z.literal("name-json") }),
+]);
+
+/** Which requests and log lines carry events, and where in them each event's name and properties are. */
+export const analyticsSettingsSchema = z
+  .strictObject({
+    requests: z.array(requestEventsSchema).min(1).max(MAX_REQUEST_KINDS).optional(),
+    lines: z.array(lineEventsSchema).min(1).max(MAX_REQUEST_KINDS).optional(),
+  })
+  .refine((settings) => settings.requests !== undefined || settings.lines !== undefined, {
+    message: "names requests or lines that carry events",
+  });
+
+export type LineEvents = z.infer<typeof lineEventsSchema>;
 
 export type AnalyticsSettings = z.infer<typeof analyticsSettingsSchema>;

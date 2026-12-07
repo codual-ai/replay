@@ -9,6 +9,9 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- Analytics events from a run's saved log lines (`analytics.lines` in `replay.json`): a marker, then the event's
+  name and JSON properties, or a JSON event. A line shows the app called its tracking code, not that the event was
+  sent. `replay events`, checks, `get_events` and `compare` show where each came from (`#5` or `line 12`).
 - Analytics events in a form field or an address parameter, plain or base64 (`formField`, `queryField`), and the
   `event-properties-array` preset for an array of `{"event", "properties"}` objects. Network logs now hide personal
   data inside JSON a form field or parameter holds, instead of the whole value.

@@ -96,8 +96,10 @@ describe("events in forms, base64 and addresses", () => {
     );
     const { events, notes } = await readEvents(folder, 1);
     expect(notes).toEqual([]);
-    expect(events.map(({ name, properties, from }) => ({ name, properties, request: from.request }))).toEqual(
-      [1, 2, 3, 4, 5].flatMap((number) => EXPECTED.map((event) => ({ ...event, request: number }))),
+    expect(events.map(({ name, properties, from }) => ({ name, properties, from }))).toEqual(
+      [1, 2, 3, 4, 5].flatMap((number) =>
+        EXPECTED.map((event) => ({ ...event, from: { kind: "request", request: number } })),
+      ),
     );
   });
 

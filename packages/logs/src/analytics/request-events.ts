@@ -4,7 +4,8 @@ import type { NetworkEntry } from "../network/network-entry.js";
 import type { KindOf } from "../network/personal-names.js";
 import type { AnalyticsEvent, EventSource } from "./analytics-event.js";
 import type { RequestEvents } from "./analytics-settings.js";
-import { isObject, valueAt, withoutPaths } from "./field-path.js";
+import { eventOf, namePaths } from "./event-fields.js";
+import { isObject, valueAt } from "./field-path.js";
 import { payloadOf } from "./request-payload.js";
 
 type BodyItems = { kind: "items"; items: unknown[] } | { kind: "unreadable"; reason: string };
@@ -77,27 +78,3 @@ function bodyItems(entry: NetworkEntry, kind: RequestEvents, kindOf: KindOf): Bo
 
 const items = (list: unknown[]): BodyItems => ({ kind: "items", items: list });
 const unreadable = (reason: string): BodyItems => ({ kind: "unreadable", reason });
-
-const namePaths = ({ name }: RequestEvents) => (typeof name === "string" ? [name] : name);
-
-/**
- * The event's name and properties, which are undefined when its `properties` path holds no object; undefined when
- * it isn't an object or has no name.
- */
-function eventOf(
-  item: unknown,
-  kind: RequestEvents,
-): { name: string; properties: Record<string, unknown> | undefined } | undefined {
-  if (!isObject(item)) return undefined;
-  const paths = namePaths(kind);
-  const parts = paths
-    .map((path) => valueAt(item, path))
-    .flatMap((value) => (isNamePart(value) ? [String(value)] : []));
-  if (parts.length === 0) return undefined;
-  const properties =
-    kind.properties === undefined ? withoutPaths(item, paths) : valueAt(item, kind.properties);
-  return { name: parts.join(":"), properties: isObject(properties) ? properties : undefined };
-}
-
-const isNamePart = (value: unknown) =>
-  (typeof value === "string" && value !== "") || typeof value === "number";

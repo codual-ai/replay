@@ -1,19 +1,40 @@
+import type { LogLine } from "../lines.js";
 import type { NetworkEntry } from "../network/network-entry.js";
 
-/** One analytics event the app sent, whichever source it was read from. */
+/**
+ * Where an event was read: a request's number in the run, counting from 1, as `replay network` lists it, or a saved
+ * log line's, as the run lists its lines.
+ */
+export type EventOrigin = { kind: "request"; request: number } | { kind: "line"; line: number };
+
+/** One analytics event the app sent, or logged, whichever source it was read from. */
 export interface AnalyticsEvent {
   name: string;
   /** Its properties as JSON values, personal data hidden. */
   properties: Record<string, unknown>;
-  /** When the app sent it, in milliseconds since 1970. */
+  /** When the app sent it, or for a log line logged it, in milliseconds since 1970. */
   sentAt: number;
-  /** Where it was read: the request's number in the run, counting from 1, as `replay network` lists it. */
-  from: { kind: "request"; request: number };
+  from: EventOrigin;
 }
 
 /** What a run saved that events can be read from. */
 export interface RunEvidence {
   network: readonly NetworkEntry[];
+  lines: readonly LogLine[];
+}
+
+/** `#5` for a request, `line 12` for a log line. */
+export const originText = (from: EventOrigin) =>
+  from.kind === "request" ? `#${from.request}` : `line ${from.line}`;
+
+/** `request #5`, `requests #5, #6`, `lines 2, 3`, or `from #5, line 2` when both kinds are there. */
+export function originsText(origins: readonly EventOrigin[]): string {
+  const texts = [...new Set(origins.map(originText))];
+  const kinds = new Set(origins.map(({ kind }) => kind));
+  const plural = texts.length === 1 ? "" : "s";
+  if (kinds.size > 1) return `from ${texts.join(", ")}`;
+  if (kinds.has("line")) return `line${plural} ${texts.map((text) => text.slice("line ".length)).join(", ")}`;
+  return `request${plural} ${texts.join(", ")}`;
 }
 
 /** The events a source read, oldest first, and one sentence for each thing it couldn't read. */

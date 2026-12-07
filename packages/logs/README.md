@@ -118,6 +118,9 @@ name, properties, send time and request number; properties are hidden as network
 The JSON may be the body, a form field (`formField`) or an address parameter (`queryField`), plain or base64.
 `"preset": "event-properties-array"` fills these in for an array of `{"event", "properties"}` objects sent as the
 body or in the form field `data`.
+Events can also come from the run's saved log lines (`analytics.lines`): after a `marker`, either the name then a
+JSON object of properties (`name-json`), or a JSON event with `name` and `properties` paths (`json`). A line shows the
+app called its tracking code, not that the event was sent; each event's `from` says which request or line it came from.
 `parseEventChecks` reads checks such as "`search_cancel` exactly once with `source` `search_tab`", and
 `checkEvents` evaluates them against a run's events, each with a pass or fail and a sentence saying what fired.
 
