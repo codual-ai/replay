@@ -1,6 +1,7 @@
 import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
+import { registerEventsTool } from "./analytics/events-tool.js";
 import { compareRuns, runRefSchema } from "./compare/compare-runs.js";
 import { comparisonMarkdown } from "./compare/compare-text.js";
 import { debugLogRequestSchema } from "./debug-logs/debug-log-request.js";
@@ -108,6 +109,7 @@ export function registerTools(server: McpServer, folder: string): void {
   );
   registerCompareTool(server, folder);
   registerNetworkTool(server, folder);
+  registerEventsTool(server, folder);
   registerStepTools(server, folder);
   registerDebugLogTools(server, folder);
 }

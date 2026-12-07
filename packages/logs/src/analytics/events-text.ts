@@ -21,9 +21,9 @@ export const matchingEvents = ({ events }: RunEvents, { nameContains }: EventFil
 
 /**
  * The run's events grouped by name, in the order each name first came, with its count and the requests it came in:
- * `app.search:cancel ×2  #5 #9`. Notes come first.
+ * `app.search:cancel ×2  #5 #9`. Notes come first. With `maxLines`, the rest are counted, not shown.
  */
-export function eventGroups(run: RunEvents, filter: EventFilter): string[] {
+export function eventGroups(run: RunEvents, filter: EventFilter, maxLines = Infinity): string[] {
   const groups = new Map<string, { count: number; requests: Set<number> }>();
   for (const { name, from } of matchingEvents(run, filter)) {
     const group = groups.get(name) ?? { count: 0, requests: new Set<number>() };
@@ -37,13 +37,28 @@ export function eventGroups(run: RunEvents, filter: EventFilter): string[] {
     const numbers = [...requests].map((request) => `#${request}`).join(" ");
     return `${oneLine(name).padEnd(width)} ×${count}  ${numbers}`;
   });
-  return [...eventNotes(run), ...noMatch(run, lines.length), ...lines].map(withoutControlCharacters);
+  return withNotes(run, lines, maxLines);
 }
 
-/** One line per event, oldest first: request, time, name and its properties, each value shortened. Notes come first. */
-export function eventList(run: RunEvents, filter: EventFilter): string[] {
-  const lines = matchingEvents(run, filter).map(eventLine);
-  return [...eventNotes(run), ...noMatch(run, lines.length), ...lines].map(withoutControlCharacters);
+/**
+ * One line per event, oldest first: request, time, name and its properties, each value shortened. Notes come
+ * first. With `maxLines`, the rest are counted, not shown.
+ */
+export function eventList(run: RunEvents, filter: EventFilter, maxLines = Infinity): string[] {
+  return withNotes(run, matchingEvents(run, filter).map(eventLine), maxLines);
+}
+
+function withNotes(run: RunEvents, lines: readonly string[], maxLines: number): string[] {
+  const shown = lines.slice(0, maxLines);
+  const hidden = lines.length - shown.length;
+  return [
+    ...eventNotes(run),
+    ...noMatch(run, lines.length),
+    ...shown,
+    ...(hidden === 0
+      ? []
+      : [`${hidden} more not shown; narrow them by name, or replay events <run> --list shows them all.`]),
+  ].map(withoutControlCharacters);
 }
 
 /** What to know before reading the events: why some couldn't be read, or that the run sent none. */

@@ -122,6 +122,7 @@ node /path/to/replay/apps/cli/dist/cli.js mcp /path/to/MyApp
 | `get_run(runId)`, `list_runs(tag?)` | Reads one saved run, or lists the newest 200. |
 | `compare_runs(runA?, runB?, tag?)` | Compares two runs, by default `previous` and `last`. |
 | `get_network(run, urlContains?, status?, method?, request?)` | Lists a run's requests, at most 200, filtered; with `request`, shows that one in full, bodies included. |
+| `get_events(run, nameContains?, list?, checks?)` | Shows a run's analytics events grouped by name with counts, or one line each with `list`, at most 200 lines; with `checks` (as in a checks file), says pass, FAIL or UNSURE for each. |
 | `start_recording(tag, name)`, `stop_recording()` | Starts and saves a recording of steps. |
 | `describe_screen()`, `tap(name, confirm?)`, `type_text(text)`, `swipe(direction, name?, confirm?)` | Reads the screen or acts on it, and records the step. |
 | `start_sign_in()`, `password_step()` | Mark where the user signs in. |

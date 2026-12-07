@@ -9,6 +9,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- `get_events` over MCP shows a run's analytics events, grouped or one line each, and checks them as
+  `replay events --expect` does.
 - `replay events <run> --expect <checks.json>` checks a run's events (exact name, `never`, exactly or at least
   N times, property values) and fails when any check fails, saying what fired instead.
 - `replay events <run>` shows the analytics events a run's app sent, grouped by name with counts and requests;

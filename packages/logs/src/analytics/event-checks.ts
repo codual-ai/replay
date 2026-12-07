@@ -37,7 +37,10 @@ const eventCheckSchema = z.strictObject({
     .optional(),
 });
 
-const eventChecksSchema = z.strictObject({ checks: z.array(eventCheckSchema).min(1).max(MAX_CHECKS) });
+/** Checks, as a checks file and the agent tool take them. */
+export const eventCheckListSchema = z.array(eventCheckSchema).min(1).max(MAX_CHECKS);
+
+const eventChecksSchema = z.strictObject({ checks: eventCheckListSchema });
 
 /** One expectation about a run's events: how often one fired with the values given. */
 export type EventCheck = z.infer<typeof eventCheckSchema>;
