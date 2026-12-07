@@ -55,6 +55,14 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
       do { _ = try await ephemeral.data(from: URL(string: "https://httpbin.org/delay/5")!); say("TIMEOUT none") } catch { say("TIMEOUT \(short(error))") }
       let (_, r3) = try await URLSession.shared.upload(for: post, from: Data("uploaded".utf8))
       say("UPLOAD \(status(r3))")
+      var deflated = URLRequest(url: URL(string: "https://httpbin.org/post")!)
+      deflated.httpMethod = "POST"
+      deflated.setValue("deflate", forHTTPHeaderField: "Content-Encoding")
+      deflated.httpBody = try (Data(#"{"event":"compressed_open"}"#.utf8) as NSData).compressed(using: .zlib) as Data
+      let (_, r6) = try await URLSession.shared.data(for: deflated)
+      say("DEFLATE POST \(status(r6))")
+      let (gzipped, r7) = try await URLSession.shared.data(from: URL(string: "https://httpbin.org/gzip")!)
+      say("GZIP GET \(status(r7)) json=\((try? JSONSerialization.jsonObject(with: gzipped)) != nil)")
       let (_, r4) = try await URLSession.shared.data(from: URL(string: "https://httpbin.org/redirect/1")!)
       say("REDIRECT \(status(r4)) \(r4.url!.path)")
       do { _ = try await URLSession.shared.data(from: URL(string: "https://nothing-here.invalid/")!) } catch { say("BAD HOST \(short(error))") }

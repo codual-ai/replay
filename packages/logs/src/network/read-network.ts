@@ -2,7 +2,7 @@ import type { RunRef } from "../compare/compare-runs.js";
 import { listRuns, type RunHeader } from "../runs.js";
 import { parseEntries, readJsonLines } from "./entries-file.js";
 import { NETWORK_NOTE } from "./network-capture.js";
-import type { NetworkEntry } from "./network-entry.js";
+import { type NetworkEntry, networkEntrySchema } from "./network-entry.js";
 import { networkFile } from "./network-file.js";
 
 /** A saved run's requests, oldest first, and why there are none when they couldn't be recorded. */
@@ -21,7 +21,7 @@ export async function readNetwork(folder: string, ref: RunRef): Promise<RunNetwo
   const lines = (await readJsonLines(networkFile(folder, header.id))) ?? [];
   const runNotes = header.notes.filter((note) => note.startsWith(NETWORK_NOTE));
   const skipped = passedOver.map((id) => `Run ${id} can't be read, so ${ref} passed over it.`);
-  return { id: header.id, ...parseEntries(lines), notes: [...skipped, ...runNotes] };
+  return { id: header.id, ...parseEntries(lines, networkEntrySchema), notes: [...skipped, ...runNotes] };
 }
 
 /** The run, and the unreadable runs newer than it that `last` or `previous` passed over. */

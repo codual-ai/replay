@@ -43,6 +43,12 @@ describe.skipIf(UDID === undefined)("the network library in a real app", () => {
           (entry) => entry.request.body?.kind === "text" && entry.request.body.text === "uploaded",
         ),
       ).toBe(true);
+      const deflated = entries.find(
+        (entry) => entry.request.body?.kind === "text" && entry.request.body.encoding === "deflate",
+      );
+      expect(deflated?.request.body).toMatchObject({ text: '{"event":"compressed_open"}' });
+      const gzipped = entries.find((entry) => entry.url === "https://httpbin.org/gzip");
+      expect(gzipped?.outcome).toMatchObject({ body: { kind: "text" } });
       expect(entries.some((entry) => entry.url.startsWith("wss:"))).toBe(false);
     },
     FIVE_MINUTES_MS,

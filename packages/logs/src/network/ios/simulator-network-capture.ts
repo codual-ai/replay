@@ -3,8 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
 import { parseJson } from "../../json.js";
+import { decodeEntry } from "../decode-body.js";
 import { parseEntries, readJsonLines } from "../entries-file.js";
 import { NETWORK_UNAVAILABLE, type NetworkReading, type StartNetworkCapture } from "../network-capture.js";
+import { capturedEntrySchema } from "../network-entry.js";
 import { netlogLibrary } from "./build-netlog.js";
 
 /**
@@ -38,7 +40,7 @@ async function readEntries(file: string): Promise<NetworkReading> {
   const status = statusSchema.safeParse(parseJson(first));
   if (!status.success) return { kind: "unavailable", reason: NOT_LOADED };
   if (status.data.netlog === "unsupported") return { kind: "unavailable", reason: UNSUPPORTED };
-  const { entries, unreadable } = parseEntries(rest);
+  const { entries, unreadable } = parseEntries(rest, capturedEntrySchema);
   const notes = unreadable === 0 ? [] : [`${unreadable} recorded requests couldn't be read.`];
-  return { kind: "recorded", entries, notes };
+  return { kind: "recorded", entries: await Promise.all(entries.map(decodeEntry)), notes };
 }

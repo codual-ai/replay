@@ -76,7 +76,9 @@ const headerLines = (side: string, headers: Headers) =>
 
 function bodyLines(side: string, body: Body | undefined): string[] {
   if (body === undefined) return [];
-  if (body.kind === "binary") return [`${side} body: ${body.bytes} bytes, not text`];
+  const sent = body.encoding === undefined ? `${body.bytes} bytes` : `${body.bytes} bytes ${body.encoding}`;
+  if (body.kind === "binary")
+    return [`${side} body: ${sent}, not text${body.note === undefined ? "" : `. ${body.note}`}`];
   const cut = body.truncated ? ", cut at 64 KB" : "";
-  return [`${side} body (${body.bytes} bytes${cut}):`, body.text];
+  return [`${side} body (${sent}${cut}):`, body.text];
 }

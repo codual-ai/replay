@@ -58,8 +58,15 @@ static NSDictionary *shownHeaders(NSDictionary *headers) {
   return shown;
 }
 
+/** `gzip` or `deflate` when the body was sent compressed so; nil otherwise. */
+static NSString *compression(NSString *contentEncoding) {
+  NSString *encoding = [contentEncoding stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet].lowercaseString;
+  return [@[ @"gzip", @"deflate" ] containsObject:encoding] ? encoding : nil;
+}
+
 // A body cut at the cap may end inside a character, so up to three bytes are dropped until it reads as UTF-8.
-static NSDictionary *bodyEntry(NSData *data, NSUInteger totalBytes) {
+// A compressed body that isn't text is handed to Replay as it was sent, for Replay to decode.
+static NSDictionary *bodyEntry(NSData *data, NSUInteger totalBytes, NSString *contentEncoding) {
   NSData *kept = [data subdataWithRange:NSMakeRange(0, MIN(MaxBodyBytes, data.length))];
   for (NSUInteger drop = 0; drop < 4 && drop <= kept.length; drop++) {
     NSData *part = [kept subdataWithRange:NSMakeRange(0, kept.length - drop)];
@@ -68,6 +75,9 @@ static NSDictionary *bodyEntry(NSData *data, NSUInteger totalBytes) {
       return @{@"kind" : @"text", @"text" : text, @"bytes" : @(totalBytes), @"truncated" : totalBytes > part.length ? @YES : @NO};
     if (totalBytes == kept.length) break;
   }
+  NSString *encoding = compression(contentEncoding);
+  if (encoding != nil)
+    return @{@"kind" : @"compressed", @"encoding" : encoding, @"base64" : [kept base64EncodedStringWithOptions:0], @"bytes" : @(totalBytes)};
   return @{@"kind" : @"binary", @"bytes" : @(totalBytes)};
 }
 
@@ -95,7 +105,7 @@ static void record(NSURLSessionTask *task, CodualReplayNetlogWatch *watch, NSErr
   NSData *body = watch.uploaded ?: sent.HTTPBody;
   NSUInteger bodyBytes = watch.uploaded != nil ? watch.uploadedBytes : body.length;
   NSMutableDictionary *request = [@{@"headers" : shownHeaders(sent.allHTTPHeaderFields ?: @{})} mutableCopy];
-  if (bodyBytes > 0) request[@"body"] = bodyEntry(body, bodyBytes);
+  if (bodyBytes > 0) request[@"body"] = bodyEntry(body, bodyBytes, [sent valueForHTTPHeaderField:@"Content-Encoding"]);
   NSHTTPURLResponse *response = [task.response isKindOfClass:NSHTTPURLResponse.class] ? (NSHTTPURLResponse *)task.response : nil;
   NSMutableDictionary *outcome;
   if (error != nil || response == nil) {
@@ -103,7 +113,8 @@ static void record(NSURLSessionTask *task, CodualReplayNetlogWatch *watch, NSErr
   } else {
     outcome = [@{@"kind" : @"response", @"status" : @(response.statusCode),
                  @"headers" : shownHeaders(response.allHeaderFields ?: @{})} mutableCopy];
-    if (watch.receivedBytes > 0) outcome[@"body"] = bodyEntry(watch.received, watch.receivedBytes);
+    if (watch.receivedBytes > 0)
+      outcome[@"body"] = bodyEntry(watch.received, watch.receivedBytes, [response valueForHTTPHeaderField:@"Content-Encoding"]);
   }
   NSDate *startedAt = watch.startedAt ?: [NSDate date];
   appendLine(@{

@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
+import type { z } from "zod";
 import { hasCode } from "../has-code.js";
 import { parseJson } from "../json.js";
-import { type NetworkEntry, networkEntrySchema } from "./network-entry.js";
 
 /** The lines of a file of JSON lines; undefined when there is no file. */
 export async function readJsonLines(file: string): Promise<string[] | undefined> {
@@ -12,10 +12,13 @@ export async function readJsonLines(file: string): Promise<string[] | undefined>
   return text?.split("\n").filter((line) => line !== "");
 }
 
-/** The entries among the lines, one per line, and how many lines aren't one. */
-export function parseEntries(lines: readonly string[]): { entries: NetworkEntry[]; unreadable: number } {
+/** The entries among the lines, one per line, as `schema` reads them, and how many lines aren't one. */
+export function parseEntries<S extends z.ZodType>(
+  lines: readonly string[],
+  schema: S,
+): { entries: z.infer<S>[]; unreadable: number } {
   const entries = lines.flatMap((line) => {
-    const parsed = networkEntrySchema.safeParse(parseJson(line));
+    const parsed = schema.safeParse(parseJson(line));
     return parsed.success ? [parsed.data] : [];
   });
   return { entries, unreadable: lines.length - entries.length };

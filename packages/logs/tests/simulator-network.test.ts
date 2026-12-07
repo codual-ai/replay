@@ -1,5 +1,6 @@
 import { access, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { netlogLibrary } from "../src/network/ios/build-netlog.js";
 import { startSimulatorNetworkCapture } from "../src/network/ios/simulator-network-capture.js";
@@ -70,6 +71,30 @@ describe("capturing on the simulator", () => {
       notes: ["1 recorded requests couldn't be read."],
     });
     expect(await isThere(path.dirname(file))).toBe(false);
+  });
+
+  it("decodes the compressed bodies the library hands over", async () => {
+    const capture = await startedCapture();
+    const sent = gzipSync('{"event":"open"}');
+    const body = {
+      kind: "compressed",
+      encoding: "gzip",
+      base64: sent.toString("base64"),
+      bytes: sent.length,
+    };
+    const posted = { ...REQUEST, method: "POST", request: { headers: {}, body } };
+    await writeFile(
+      capture.environment.CODUAL_REPLAY_NETLOG ?? "",
+      `${WATCHING}\n${JSON.stringify(posted)}\n`,
+    );
+    const reading = await capture.stop();
+    expect(reading.kind === "recorded" ? reading.entries[0]?.request.body : undefined).toEqual({
+      kind: "text",
+      text: '{"event":"open"}',
+      bytes: sent.length,
+      truncated: false,
+      encoding: "gzip",
+    });
   });
 
   it("reads no requests when the library watched and the app made none", async () => {
