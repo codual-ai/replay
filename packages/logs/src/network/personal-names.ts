@@ -27,7 +27,20 @@ const PERSONAL_WORDS: ReadonlySet<string> = new Set([
 const PERSONAL_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   [
     "id",
-    new Set(["user", "device", "advertising", "ad", "customer", "account", "member", "person", "profile"]),
+    new Set([
+      "user",
+      "device",
+      "advertising",
+      "ad",
+      "customer",
+      "account",
+      "member",
+      "person",
+      "profile",
+      "install",
+      "installation",
+      "instance",
+    ]),
   ],
   ["name", new Set(["first", "last", "full", "given", "family", "middle", "display", "user", "nick"])],
   ["address", new Set(["email", "mail", "ip"])],

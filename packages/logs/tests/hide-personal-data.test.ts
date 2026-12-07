@@ -79,7 +79,10 @@ describe("fields named for personal data", () => {
       "X-Real-IP",
       "user",
     ];
-    for (const name of [...personal, ...more]) expect(fieldKind(name), name).toBe("personal");
+    const installs = ["install_id", "installId", "installation_id", "app_instance_id"];
+    for (const name of [...personal, ...more, ...installs]) expect(fieldKind(name), name).toBe("personal");
+    // A session's id lasts minutes and groups events, so it stays.
+    for (const name of ["session_id", "sessionId"]) expect(fieldKind(name), name).toBe("ordinary");
     const other = ["username_length", "user_agent", "User-Agent", "traceparent", "name", "event_name", "zip"];
     for (const name of [...other, "email_verified"]) expect(fieldKind(name), name).toBe("other");
     for (const name of ["request_id", "X-Request-Id", "id", "client_id", "version"])

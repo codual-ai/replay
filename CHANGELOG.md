@@ -34,6 +34,7 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Fixed
 
+- Network logs and analytics events also hide install and app-instance ids; session ids stay visible.
 - Saved network logs no longer keep personal data in plain text: email addresses, phone numbers, IP addresses
   and the values of fields named for personal data (such as `email`, `userId` or `device_id`) become `[hidden]`.
 - Screenshots (`.replay/screenshots`) and comparison pictures (`.replay/compare`) are kept out of git, as runs are.

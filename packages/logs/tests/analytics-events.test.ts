@@ -86,7 +86,7 @@ describe("analytics events from a run's requests", () => {
     expect(events[1]).toEqual({
       name: "app.search:results",
       properties: {
-        app_install_id: "8262D163-5B88-4CED-95B1-22053BC0B279",
+        app_install_id: "[hidden]",
         app_session_id: "d8fe63445f8d55bc9c2a",
         $schema: "/analytics/mobile_apps/search/1.0.0",
         meta: { id: "1BD08677-6CEE-41D7-A3B2-B79920A43D7C" },
@@ -102,13 +102,13 @@ describe("analytics events from a run's requests", () => {
   });
 
   it("hides personal data in properties, and the fields hideFields names, even in runs saved before", async () => {
-    const folder = await runWith(
-      { hideFields: ["app_install_id"], analytics: { requests: [SEARCH_EVENTS] } },
-      [searchEvent("results", { user_email: "maya@example.com", note: "call +1 415 555 0100", user_id: 42 })],
-    );
+    const folder = await runWith({ hideFields: ["source"], analytics: { requests: [SEARCH_EVENTS] } }, [
+      searchEvent("results", { user_email: "maya@example.com", note: "call +1 415 555 0100", user_id: 42 }),
+    ]);
     const [event] = (await readEvents(folder, 1)).events;
     expect(event?.properties).toMatchObject({
       app_install_id: "[hidden]",
+      source: "[hidden]",
       app_session_id: "d8fe63445f8d55bc9c2a",
       user_email: "[hidden]",
       note: "call [hidden]",
