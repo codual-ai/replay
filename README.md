@@ -226,7 +226,7 @@ file Replay uses its defaults.
 | --- | --- | --- |
 | `network` | `true` | `false` turns off recording the app's requests: runs save no network log, and their notes say "Network log off for this project." |
 | `hideFields` | None | Field names whose values the network log saves as `[hidden]`, beside the built-in personal ones such as `email` or `userId`. A name matches by its word parts, so `cust_ref` also hides `custRef` and `order_cust_ref`. |
-| `analytics` | None | Which requests carry analytics events and where each event's name and properties are, for `replay events`: `{"requests": [{"urlContains": "events.example.com/v1/batch", "body": "batch", "list": "batch", "name": "event", "properties": "properties"}]}`. `body` is `event`, `array` or `batch`; see the library's README. |
+| `analytics` | None | Which requests carry analytics events and where each event's name and properties are, for `replay events`. For an array of `{"event", "properties"}` objects, sent as the JSON body or in the form field `data` (plain or base64): `{"requests": [{"urlContains": "api.example.com/track", "preset": "event-properties-array"}]}`. Otherwise give `body` (`event`, `array` or `batch` with `list`), `name` and `properties`, plus `formField` or `queryField` when the JSON is in a form field or an address parameter; see the library's README. |
 
 Replay checks the file before building and names each field it can't use.
 

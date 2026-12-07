@@ -19,10 +19,13 @@ const IPV4_CANDIDATE = /(?<!\w|\d\.)\d{1,3}(?:\.\d{1,3}){3}(?!\w|\.\d)/g;
 /** Up to 39 hex digits and colons, as long as an IPv6 address gets, checked as one after. */
 const IPV6_CANDIDATE = /(?<![\w:])[\da-f:]{2,39}(?![\w:])/gi;
 
+/** The text with email addresses written as `[hidden]`. */
+export const hideEmails = (text: string) =>
+  text.replace(EMAIL, (found) => (IMAGE_SCALE.test(found) ? found : HIDDEN_MARK));
+
 /** The text with email addresses, phone numbers and IP addresses written as `[hidden]`. */
 export function hidePersonalText(text: string): string {
-  return text
-    .replace(EMAIL, (found) => (IMAGE_SCALE.test(found) ? found : HIDDEN_MARK))
+  return hideEmails(text)
     .replace(INTERNATIONAL_PHONE, (found) => (isPhoneLength(found) ? HIDDEN_MARK : found))
     .replace(LOCAL_PHONE, HIDDEN_MARK)
     .replace(IPV4_CANDIDATE, (found) => (isIPv4(found) ? HIDDEN_MARK : found))

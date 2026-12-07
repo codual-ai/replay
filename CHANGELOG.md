@@ -9,6 +9,12 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- Analytics events in a form field or an address parameter, plain or base64 (`formField`, `queryField`), and the
+  `event-properties-array` preset for an array of `{"event", "properties"}` objects. Network logs now hide personal
+  data inside JSON a form field or parameter holds, instead of the whole value.
+- Network logs and analytics events hide `distinct_id` like `user_id`, and an email address even in an id or
+  version field such as `request_id`.
+- Compressed (gzip, deflate) request bodies are saved decoded, so their events can be read.
 - `replay compare` and `compare_runs` show how often each analytics event fired in the two runs (changed, new,
   gone; unchanged with `--all`) when `replay.json` has an analytics section. Property values aren't compared.
 - `get_events` over MCP shows a run's analytics events, grouped or one line each, and checks them as

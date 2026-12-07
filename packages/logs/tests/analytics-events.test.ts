@@ -202,10 +202,10 @@ describe("analytics events from a run's requests", () => {
     expect(events.map(({ name }) => name)).toEqual(["7"]);
     expect(notes).toEqual([
       "Request 1's events couldn't be read: it has no body.",
-      "Request 2's events couldn't be read: its body isn't text; it may be compressed.",
+      "Request 2's events couldn't be read: its body isn't text.",
       "Request 3's events couldn't be read: its body was cut at 64 KB.",
-      "Request 4's events couldn't be read: its body isn't JSON.",
-      "Request 5's events couldn't be read: its body isn't one event.",
+      "Request 4's events couldn't be read: its body is a form; name the field holding the events with formField.",
+      "Request 5's events couldn't be read: it doesn't hold one event.",
       "Request 7: 1 of its items aren't events with a name at meta.stream, action.",
     ]);
   });
@@ -252,7 +252,6 @@ describe("analytics events from a run's requests", () => {
       [
         `- analytics.requests.0.list: ${listMessage}`,
         "- analytics.requests.1.name: has to be a field path, such as event or meta.stream: field names joined by dots",
-        `- analytics.requests.1.list: ${listMessage}`,
       ].join("\n"),
     );
   });

@@ -80,7 +80,9 @@ describe("fields named for personal data", () => {
       "user",
     ];
     const installs = ["install_id", "installId", "installation_id", "app_instance_id"];
-    for (const name of [...personal, ...more, ...installs]) expect(fieldKind(name), name).toBe("personal");
+    const distinct = ["distinct_id", "distinctId", "Distinct-Id"];
+    for (const name of [...personal, ...more, ...installs, ...distinct])
+      expect(fieldKind(name), name).toBe("personal");
     // A session's id lasts minutes and groups events, so it stays.
     for (const name of ["session_id", "sessionId"]) expect(fieldKind(name), name).toBe("ordinary");
     const other = ["username_length", "user_agent", "User-Agent", "traceparent", "name", "event_name", "zip"];
@@ -117,6 +119,18 @@ describe("fields named for personal data", () => {
     expect(hidePersonalBody(ordinary, WHOLE)).toBe(ordinary);
   });
 
+  it("still hides an email address an id or version holds, but not a number that looks like a phone", () => {
+    const body =
+      '{"request_id":"maya@example.com","trace_id":"4f1c-2b9e","order_id":"+44 7911 123456","distinct_id":"7"}';
+    expect(hidePersonalBody(body, WHOLE)).toBe(
+      '{"request_id":"[hidden]","trace_id":"4f1c-2b9e","order_id":"+44 7911 123456","distinct_id":"[hidden]"}',
+    );
+    expect(hidePersonalBody("request_id=maya%40example.com&session_id=s-1", WHOLE)).toBe(
+      "request_id=[hidden]&session_id=s-1",
+    );
+    expect(hidePersonalHeader("X-Request-Id", "maya@example.com")).toBe("[hidden]");
+  });
+
   it("reads a JSON string's escapes before looking in it, and keeps the JSON valid", () => {
     const body = '{"note":"Contact:\\nmaya@example.com","call":"\\n+447911123456","ok":"a\\"b"}';
     expect(JSON.parse(hidePersonalBody(body, WHOLE))).toEqual({
@@ -143,6 +157,25 @@ describe("fields named for personal data", () => {
     expect(hidePersonalUrl("https://a.example/s?q=maya%40example%2Ecom&p=%2B447911123456&n=3")).toBe(
       "https://a.example/s?q=[hidden]&p=[hidden]&n=3",
     );
+  });
+
+  it("hides inside JSON a form field or parameter holds, plain or base64, so the rest stays readable", () => {
+    const events = JSON.stringify([
+      { event: "signed_up", properties: { plan: "free", user_email: "maya@example.com" } },
+    ]);
+    const hidden = events.replace("maya@example.com", "[hidden]");
+    const base64 = (text: string) => Buffer.from(text).toString("base64");
+    expect(hidePersonalBody(`data=${encodeURIComponent(events)}`, WHOLE)).toBe(
+      `data=${encodeURIComponent(hidden)}`,
+    );
+    expect(hidePersonalBody(`data=${encodeURIComponent(base64(events))}&verbose=1`, WHOLE)).toBe(
+      `data=${encodeURIComponent(base64(hidden))}&verbose=1`,
+    );
+    expect(hidePersonalUrl(`https://pixel.example.com/e?data=${base64(events)}`)).toBe(
+      `https://pixel.example.com/e?data=${encodeURIComponent(base64(hidden))}`,
+    );
+    const plain = `data=${encodeURIComponent(JSON.stringify([{ event: "opened" }]))}`;
+    expect(hidePersonalBody(plain, WHOLE)).toBe(plain);
   });
 
   it("hides such headers whole, and personal-looking values in others", () => {

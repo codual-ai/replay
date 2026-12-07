@@ -1,4 +1,4 @@
-import { HIDDEN_MARK, hidePersonalText } from "./personal-text.js";
+import { HIDDEN_MARK, hideEmails, hidePersonalText } from "./personal-text.js";
 
 /** What a field's name says about its value: personal data, an ordinary id or version, or neither. */
 export type FieldKind = "personal" | "ordinary" | "other";
@@ -29,6 +29,7 @@ const PERSONAL_PAIRS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
     "id",
     new Set([
       "user",
+      "distinct",
       "device",
       "advertising",
       "ad",
@@ -97,10 +98,13 @@ export function fieldKindWith(names: readonly string[]): KindOf {
 const endsWith = (parts: readonly string[], end: readonly string[]) =>
   end.length <= parts.length && end.every((part, index) => parts[parts.length - end.length + index] === part);
 
-/** A value under a field of this kind: hidden whole when personal, as it is when ordinary, else checked. */
+/**
+ * A value under a field of this kind: hidden whole when personal; when ordinary, only an email address in it is,
+ * since an id can look like a phone number; else checked for all personal data.
+ */
 export function hideFieldValue(kind: FieldKind, value: string): string {
   if (kind === "personal") return HIDDEN_MARK;
-  return kind === "ordinary" ? value : hidePersonalText(value);
+  return kind === "ordinary" ? hideEmails(value) : hidePersonalText(value);
 }
 
 const CAMEL_CASE_BREAK = /([a-z\d])([A-Z])|([A-Z]+)([A-Z][a-z])/g;

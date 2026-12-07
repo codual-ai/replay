@@ -1,17 +1,20 @@
 import { parseJson } from "../json.js";
+import { hideInJson } from "../network/hide-in-json.js";
 import type { NetworkEntry } from "../network/network-entry.js";
-import { MAX_BODY_BYTES } from "../network/redact-entry.js";
+import type { KindOf } from "../network/personal-names.js";
 import type { AnalyticsEvent, EventSource } from "./analytics-event.js";
 import type { RequestEvents } from "./analytics-settings.js";
 import { isObject, valueAt, withoutPaths } from "./field-path.js";
+import { payloadOf } from "./request-payload.js";
 
 type BodyItems = { kind: "items"; items: unknown[] } | { kind: "unreadable"; reason: string };
 
 /**
  * Reads events from the requests that `kinds` describe. A request is read by the first kind it matches only, so
- * kinds that overlap never count an event twice.
+ * kinds that overlap never count an event twice. Personal data in the JSON is hidden, as `kindOf` says, before it is
+ * read, so it is hidden however the request carried it, base64 included.
  */
-export function requestEvents(kinds: readonly RequestEvents[]): EventSource {
+export function requestEvents(kinds: readonly RequestEvents[], kindOf: KindOf): EventSource {
   return {
     read: ({ network }) => {
       const events: AnalyticsEvent[] = [];
@@ -20,7 +23,7 @@ export function requestEvents(kinds: readonly RequestEvents[]): EventSource {
         const kind = kinds.find((each) => matches(entry, each));
         if (kind === undefined) return;
         const request = index + 1;
-        const body = bodyItems(entry, kind);
+        const body = bodyItems(entry, kind, kindOf);
         if (body.kind === "unreadable") {
           notes.push(`Request ${request}'s events couldn't be read: ${body.reason}`);
           return;
@@ -59,18 +62,16 @@ const matches = (entry: NetworkEntry, { urlContains, method }: RequestEvents) =>
   entry.url.includes(urlContains) &&
   (method === undefined || entry.method.toUpperCase() === method.toUpperCase());
 
-function bodyItems({ request }: NetworkEntry, kind: RequestEvents): BodyItems {
-  const { body } = request;
-  if (body === undefined) return unreadable("it has no body.");
-  if (body.kind === "binary") return unreadable("its body isn't text; it may be compressed.");
-  if (body.truncated) return unreadable(`its body was cut at ${MAX_BODY_BYTES / 1024} KB.`);
-  const json = parseJson(body.text);
-  if (json === undefined) return unreadable("its body isn't JSON.");
-  if (kind.body === "event") return isObject(json) ? items([json]) : unreadable("its body isn't one event.");
+function bodyItems(entry: NetworkEntry, kind: RequestEvents, kindOf: KindOf): BodyItems {
+  const payload = payloadOf(entry, kind, kindOf);
+  if (payload.kind === "unreadable") return payload;
+  const json = parseJson(hideInJson(payload.text, kindOf));
+  if (json === undefined) return unreadable("its events aren't JSON.");
+  if (kind.body === "event") return isObject(json) ? items([json]) : unreadable("it doesn't hold one event.");
   const list = kind.list === undefined ? json : valueAt(json, kind.list);
   if (Array.isArray(list)) return items(list);
   return unreadable(
-    kind.list === undefined ? "its body isn't an array." : `its body has no array at ${kind.list}.`,
+    kind.list === undefined ? "it doesn't hold an array." : `it has no array at ${kind.list}.`,
   );
 }
 

@@ -22,7 +22,7 @@ export function redactEntry(
   const { request, outcome } = entry;
   return {
     ...entry,
-    url: hidePersonalUrl(hide(entry.url), kindOf),
+    url: hidePersonalUrl(hide(entry.url), kindOf, hide),
     request: {
       headers: redactHeaders(request.headers, hide, kindOf),
       body: redactBody(request.body, { hide, secrets, kindOf }),
@@ -71,7 +71,7 @@ interface BodyHiding {
 function redactBody(body: Body | undefined, { hide, secrets, kindOf }: BodyHiding): Body | undefined {
   if (body?.kind !== "text") return body;
   const whole = body.truncated ? withoutSecretStart(body.text, secrets) : body.text;
-  const shown = hidePersonalBody(hide(whole), { isCut: body.truncated, kindOf });
+  const shown = hidePersonalBody(hide(whole), { isCut: body.truncated, kindOf, redact: hide });
   const kept = Buffer.from(shown).subarray(0, MAX_BODY_BYTES);
   // A cut in the middle of a character leaves a replacement character, which is dropped.
   const text = kept.length < Buffer.byteLength(shown) ? kept.toString("utf8").replace(/�$/, "") : shown;
