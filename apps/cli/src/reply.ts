@@ -28,6 +28,10 @@ Usage:
   replay network <run> [folder] [--url <text>] [--status <code or 4xx>] [--method <method>] [--json]
       Show the HTTP(S) requests a launched run's app made, one line each: number, time, method, status,
       duration and address. A run is its number, or last or previous. --json prints them in full.
+  replay events <run> [folder] [--name <text>] [--list | --json]
+      Show the analytics events a launched run's app sent, read from its requests as replay.json's
+      analytics section says: each name with its count and requests. --list shows one line per event,
+      --json prints them in full, and --name keeps the names holding the text.
   replay mcp [folder]
       Serve the tools your coding agent adds debug logs and reads runs with, over MCP on stdin and stdout.
   replay [options]

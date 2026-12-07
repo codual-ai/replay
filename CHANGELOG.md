@@ -9,6 +9,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- `replay events <run>` shows the analytics events a run's app sent, grouped by name with counts and requests;
+  `--list` shows each event, `--json` prints them in full, `--name` filters.
 - Analytics events: `readEvents` turns a run's saved requests into events (name, properties, request), as the
   `analytics` section of `replay.json` describes them, personal data hidden.
 - `replay.json`, the project's settings: `"network": false` turns off recording the app's requests, and

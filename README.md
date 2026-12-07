@@ -52,6 +52,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `replay run <tag> [folder] --steps <name>` | Launches the app, replays the recorded steps and saves the tagged lines as a run. |
 | `replay compare <runA> <runB> [folder]` | Shows what changed between two runs. |
 | `replay network <run> [folder]` | Shows the HTTP(S) requests a launched run's app made, one line each. |
+| `replay events <run> [folder]` | Shows the analytics events a run's app sent: each name with its count and requests. |
 | `replay logs add <tag> <file>:<line> [message]` | Adds a tagged log line above that line of your code. |
 | `replay logs list [tag]` | Lists the debug logs Replay added. |
 | `replay logs remove [tag]` | Removes them. |
@@ -60,7 +61,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 
 | Option | Goes with | Default | What it does |
 | --- | --- | --- | --- |
-| `[folder]` | `logs <tag>`, `run`, `compare`, `network`, `mcp` | The current folder | Your app's folder. |
+| `[folder]` | `logs <tag>`, `run`, `compare`, `network`, `events`, `mcp` | The current folder | Your app's folder. |
 | `--attach` | `logs <tag>` | Off | Reads a running app's log instead of launching it. |
 | `--device <name or udid>` | `logs <tag> --attach` | The only booted simulator | Picks the simulator when several are booted. |
 | `--record <name>` | `run` | None | Records steps under this name. `run` needs this or `--steps`. |
@@ -71,7 +72,9 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `--url <text>` | `network` | None | Shows only requests whose address holds the text. |
 | `--status <code or class>` | `network` | None | Shows only requests that got this status, such as `404`, or class, such as `4xx`. |
 | `--method <method>` | `network` | None | Shows only requests with this method, such as `POST`. |
-| `--json` | `network` | Off | Prints the matching requests in full, headers and bodies included, one JSON line each. |
+| `--json` | `network`, `events` | Off | Prints the matching requests or events in full, one JSON line each. |
+| `--name <text>` | `events` | None | Shows only events whose name holds the text. |
+| `--list` | `events` | Off | Shows one line per event in time order, with its properties shortened. |
 | `--no-network` | `logs <tag>`, `run` | Recording on | Leaves out the app's requests for this run. |
 | `--expression <code>` | `logs add` | None | Code whose value the debug log prints. |
 | `--help`, `-h` | Every command | | Shows the help. |
@@ -81,7 +84,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
   `check` are commands, so they can't be tags.
 - A steps name is 1 to 64 letters, digits, dashes or underscores, such as `deck-bug`. It starts with a letter or
   digit.
-- A run is its number, or `last` or `previous` for the tag. For `network`, `last` and `previous` count every run.
+- A run is its number, or `last` or `previous` for the tag. For `network` and `events`, `last` and `previous` count every run.
 - `logs add`, `list`, `remove` and `check` work on the project in the current folder.
 
 Replay shows lines from `print()` and from `Logger`, `os_log` and `NSLog`. Saved runs are in time order. A time
@@ -207,6 +210,7 @@ file Replay uses its defaults.
 | --- | --- | --- |
 | `network` | `true` | `false` turns off recording the app's requests: runs save no network log, and their notes say "Network log off for this project." |
 | `hideFields` | None | Field names whose values the network log saves as `[hidden]`, beside the built-in personal ones such as `email` or `userId`. A name matches by its word parts, so `cust_ref` also hides `custRef` and `order_cust_ref`. |
+| `analytics` | None | Which requests carry analytics events and where each event's name and properties are, for `replay events`: `{"requests": [{"urlContains": "events.example.com/v1/batch", "body": "batch", "list": "batch", "name": "event", "properties": "properties"}]}`. `body` is `event`, `array` or `batch`; see the library's README. |
 
 Replay checks the file before building and names each field it can't use.
 

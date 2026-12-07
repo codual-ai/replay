@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { z } from "zod";
 import { compare } from "./compare.js";
 import { describeFailure } from "./describe-failure.js";
+import { events } from "./events.js";
 import { logs } from "./logs.js";
 import { mcp } from "./mcp.js";
 import { network } from "./network.js";
@@ -16,6 +17,7 @@ const COMMANDS: ReadonlyMap<string, (args: readonly string[]) => Promise<void>> 
   ["run", run],
   ["compare", compare],
   ["network", network],
+  ["events", events],
   ["mcp", mcp],
 ]);
 

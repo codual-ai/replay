@@ -1,4 +1,5 @@
 export type { AnalyticsEvent } from "./analytics/analytics-event.js";
+export { eventGroups, eventList, eventNotes, matchingEvents } from "./analytics/events-text.js";
 export { type RunEvents, readEvents } from "./analytics/read-events.js";
 export { compareRuns, parseRunRef } from "./compare/compare-runs.js";
 export { comparisonMarkdown, comparisonText } from "./compare/compare-text.js";
