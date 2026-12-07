@@ -5,7 +5,7 @@ const FIELD_PATH = /^[\w$@-]{1,64}(?:\.[\w$@-]{1,64}){0,7}$/;
 const MAX_NAME_PATHS = 4;
 const MAX_REQUEST_KINDS = 20;
 
-const fieldPath = z
+export const fieldPath = z
   .string()
   .regex(FIELD_PATH, "has to be a field path, such as event or meta.stream: field names joined by dots");
 

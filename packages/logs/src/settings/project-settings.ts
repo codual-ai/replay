@@ -56,7 +56,7 @@ function parseJson(text: string): unknown {
   }
 }
 
-function describeIssues(error: z.ZodError): string {
+export function describeIssues(error: z.ZodError): string {
   return error.issues.map((issue) => `- ${fieldPath(issue)}: ${issueMessage(issue)}`).join("\n");
 }
 

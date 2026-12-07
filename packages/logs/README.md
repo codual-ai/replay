@@ -114,6 +114,8 @@ section of `replay.json` says: which requests carry events (`urlContains`, optio
 holds them (`"body"`: `"event"`, `"array"`, or `"batch"` with the array at `list`), and the field paths of each
 event's `name` (several are joined by `:`) and `properties` (else the whole event but its name). Each event has its
 name, properties, send time and request number; properties are hidden as network logs are, `hideFields` included.
+`parseEventChecks` reads checks such as "`search_cancel` exactly once with `source` `search_tab`", and
+`checkEvents` evaluates them against a run's events, each with a pass or fail and a sentence saying what fired.
 
 ### Network requests
 

@@ -1,5 +1,6 @@
 import { timeOfDay, withoutControlCharacters } from "../lines.js";
 import type { AnalyticsEvent } from "./analytics-event.js";
+import type { CheckResult } from "./event-checks.js";
 import type { RunEvents } from "./read-events.js";
 
 /** Which events to show: those whose name holds `nameContains`, or all. */
@@ -70,3 +71,19 @@ const valueText = (value: unknown) => (typeof value === "string" ? value : JSON.
 
 const shortened = (text: string, max = MAX_VALUE_LENGTH) =>
   text.length > max ? `${text.slice(0, max - 1)}…` : text;
+
+/** The checks' results, one line each, `pass`, `FAIL` or `UNSURE` first, then how many passed. Notes come first. */
+export function checkLines(run: RunEvents, results: readonly CheckResult[]): string[] {
+  const passed = results.filter(({ outcome }) => outcome === "passed").length;
+  const unsure = results.filter(({ outcome }) => outcome === "unsure").length;
+  return [
+    ...eventNotes(run),
+    ...results.map(({ outcome, sentence }) => `${OUTCOME_MARK[outcome]}  ${sentence}`),
+    `${passed} of ${results.length} ${results.length === 1 ? "check" : "checks"} passed${unsure === 0 ? "" : `; ${unsure} unsure`}.`,
+  ].map(withoutControlCharacters);
+}
+
+const OUTCOME_MARK = { passed: "pass", failed: "FAIL", unsure: "UNSURE" } as const satisfies Record<
+  CheckResult["outcome"],
+  string
+>;

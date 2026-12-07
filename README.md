@@ -53,6 +53,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `replay compare <runA> <runB> [folder]` | Shows what changed between two runs. |
 | `replay network <run> [folder]` | Shows the HTTP(S) requests a launched run's app made, one line each. |
 | `replay events <run> [folder]` | Shows the analytics events a run's app sent: each name with its count and requests. |
+| `replay events <run> [folder] --expect <file>` | Checks the run's events against the file's checks; fails when any fails. |
 | `replay logs add <tag> <file>:<line> [message]` | Adds a tagged log line above that line of your code. |
 | `replay logs list [tag]` | Lists the debug logs Replay added. |
 | `replay logs remove [tag]` | Removes them. |
@@ -75,6 +76,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `--json` | `network`, `events` | Off | Prints the matching requests or events in full, one JSON line each. |
 | `--name <text>` | `events` | None | Shows only events whose name holds the text. |
 | `--list` | `events` | Off | Shows one line per event in time order, with its properties shortened. |
+| `--expect <file>` | `events` | None | Checks the events instead of showing them: each check passes or fails with a sentence, and the command fails when any fails. Goes without `--list`, `--json` and `--name`. |
 | `--no-network` | `logs <tag>`, `run` | Recording on | Leaves out the app's requests for this run. |
 | `--expression <code>` | `logs add` | None | Code whose value the debug log prints. |
 | `--help`, `-h` | Every command | | Shows the help. |
@@ -86,6 +88,19 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
   digit.
 - A run is its number, or `last` or `previous` for the tag. For `network` and `events`, `last` and `previous` count every run.
 - `logs add`, `list`, `remove` and `check` work on the project in the current folder.
+- A checks file for `events --expect` lists what should have fired: the event's exact name, a `count` of
+  `"never"`, `{"exactly": n}` or `{"atLeast": n}`, and optional `properties` the event must have, by field path:
+
+  ```json
+  { "checks": [
+    { "event": "search_cancel", "count": { "exactly": 1 }, "properties": { "source": "search_tab" } },
+    { "event": "search_error", "count": "never" }
+  ] }
+  ```
+
+  A failing check says what fired instead, such as `search_cancel fired 2 times, expected exactly 1 (requests #5,
+  #6).`. A check is `UNSURE`, and the command fails too, when a value it names is hidden as personal data or
+  some events couldn't be read.
 
 Replay shows lines from `print()` and from `Logger`, `os_log` and `NSLog`. Saved runs are in time order. A time
 marked `~` is when Replay read the line, not when it was logged. That is always so for `print()`, whose output

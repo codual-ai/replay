@@ -165,6 +165,48 @@ describe("replay events", () => {
     await expect(events(["1", folder])).rejects.toThrow("replay.json has no analytics section");
   });
 
+  it("checks the events against a file with --expect, failing when any check fails", async () => {
+    await saveRun(1, REQUESTS);
+    const checks = path.join(folder, "checks.json");
+    const write = (list: unknown[]) => writeFile(checks, JSON.stringify({ checks: list }));
+    await write([{ event: "app.search:start", count: { exactly: 1 }, properties: { source: "search_tab" } }]);
+    const passing = captured();
+    await events(["1", folder, "--expect", checks]);
+    expect(passing.stdout).toBe(
+      'pass  app.search:start fired 1 time with source="search_tab" (request #1).\n1 of 1 check passed.\n',
+    );
+    expect(process.exitCode).toBeUndefined();
+    await write([
+      { event: "app.search:cancel", count: { exactly: 1 } },
+      { event: "fold_completed", count: { exactly: 1 }, properties: { steps: 32 } },
+    ]);
+    const failing = captured();
+    await events(["1", folder, "--expect", checks]);
+    expect(failing.stdout).toBe(
+      [
+        "FAIL  app.search:cancel fired 2 times, expected exactly 1 (requests #5, #6).",
+        "pass  fold_completed fired 1 time with steps=32 (request #4).",
+        "1 of 2 checks passed.",
+        "",
+      ].join("\n"),
+    );
+    expect(process.exitCode).toBe(1);
+    process.exitCode = undefined;
+  });
+
+  it("refuses a checks file it can't use, and --expect with view options", async () => {
+    await saveRun(1, REQUESTS);
+    await expect(events(["1", folder, "--expect", path.join(folder, "none.json")])).rejects.toThrow(
+      "There's no checks file at",
+    );
+    const checks = path.join(folder, "checks.json");
+    await writeFile(checks, '{"checks":[]}');
+    await expect(events(["1", folder, "--expect", checks])).rejects.toThrow("checks.json isn't valid:");
+    await expect(events(["1", folder, "--expect", checks, "--list"])).rejects.toThrow(
+      "--expect checks every event, so it goes without --list, --json and --name.",
+    );
+  });
+
   it("refuses a run it can't read, and --list with --json", async () => {
     await expect(events([])).rejects.toThrow("Name a run");
     await expect(events(["first", folder])).rejects.toThrow("Name a run by its number, or last or previous");

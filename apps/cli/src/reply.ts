@@ -32,6 +32,9 @@ Usage:
       Show the analytics events a launched run's app sent, read from its requests as replay.json's
       analytics section says: each name with its count and requests. --list shows one line per event,
       --json prints them in full, and --name keeps the names holding the text.
+  replay events <run> [folder] --expect <checks.json>
+      Check the events against the file's checks, such as an event firing exactly once with a value, and
+      fail when any check fails.
   replay mcp [folder]
       Serve the tools your coding agent adds debug logs and reads runs with, over MCP on stdin and stdout.
   replay [options]
