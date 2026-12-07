@@ -50,7 +50,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `replay logs <tag> [folder] --attach` | Reads the log of the app already running on a simulator you booted. |
 | `replay run <tag> [folder] --record <name>` | Launches the app and records the taps, typing and swipes you type in. |
 | `replay run <tag> [folder] --steps <name>` | Launches the app, replays the recorded steps and saves the tagged lines as a run. |
-| `replay compare <runA> <runB> [folder]` | Shows what changed between two runs. |
+| `replay compare <runA> <runB> [folder]` | Shows what changed between two runs, and in how often each analytics event fired when `replay.json` has an analytics section. |
 | `replay network <run> [folder]` | Shows the HTTP(S) requests a launched run's app made, one line each. |
 | `replay events <run> [folder]` | Shows the analytics events a run's app sent: each name with its count and requests. |
 | `replay events <run> [folder] --expect <file>` | Checks the run's events against the file's checks; fails when any fails. |
@@ -69,7 +69,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `--steps <name>` | `run` | None | Replays the steps saved under this name. |
 | `--tag <tag>` | `compare` | The tag of a numbered run, or else of the newest run | The tag that `last` and `previous` count in. |
 | `--markdown` | `compare` | Off | Prints a summary and a table to paste into a pull request. |
-| `--all` | `compare` | Off | Lists the unchanged lines too. |
+| `--all` | `compare` | Off | Lists the unchanged lines and events too. |
 | `--url <text>` | `network` | None | Shows only requests whose address holds the text. |
 | `--status <code or class>` | `network` | None | Shows only requests that got this status, such as `404`, or class, such as `4xx`. |
 | `--method <method>` | `network` | None | Shows only requests with this method, such as `POST`. |
@@ -120,7 +120,7 @@ node /path/to/replay/apps/cli/dist/cli.js mcp /path/to/MyApp
 | `run_and_collect(tag, seconds?, steps?)` | Builds, launches and returns the tagged lines once the app exits or after `seconds` (default 60, at most 600). With `steps`, it replays them and takes no `seconds`. |
 | `tail(tag, seconds, device?)` | Reads the log of the app already running on a booted simulator for `seconds` (1 to 600). `device` is the simulator's name or UDID, when several are booted. |
 | `get_run(runId)`, `list_runs(tag?)` | Reads one saved run, or lists the newest 200. |
-| `compare_runs(runA?, runB?, tag?)` | Compares two runs, by default `previous` and `last`. |
+| `compare_runs(runA?, runB?, tag?)` | Compares two runs, by default `previous` and `last`, their analytics event counts included. |
 | `get_network(run, urlContains?, status?, method?, request?)` | Lists a run's requests, at most 200, filtered; with `request`, shows that one in full, bodies included. |
 | `get_events(run, nameContains?, list?, checks?)` | Shows a run's analytics events grouped by name with counts, or one line each with `list`, at most 200 lines; with `checks` (as in a checks file), says pass, FAIL or UNSURE for each. |
 | `start_recording(tag, name)`, `stop_recording()` | Starts and saves a recording of steps. |

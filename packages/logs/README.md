@@ -103,7 +103,8 @@ The main entry is what the `replay` command is built from. It isn't documented y
 
 - `recordLaunch` and `recordAttached` save the lines holding a tag as a numbered run in `.replay/runs`.
 - `startRecording` and `replayLaunch` record the steps to a bug and replay them. Replay never types a password.
-- `compareRuns` says what changed between two runs.
+- `compareRuns` says what changed between two runs, and how often each analytics event fired in each when the
+  project has an analytics section.
 - `addDebugLog`, `listDebugLogs` and `removeDebugLogs` add tagged log lines to source files and take them out.
 - `registerTools(server, folder)` adds the agent's tools to an MCP server you create.
 

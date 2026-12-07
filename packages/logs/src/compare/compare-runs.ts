@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { compareEvents, type EventComparison } from "../analytics/compare-events.js";
+import { errorText } from "../error-text.js";
 import { listRuns, type Run, type RunHeader, readRun } from "../runs.js";
 import { marker, type Tag } from "../tag.js";
 import { type ComparisonImage, compareImage } from "./compare-image.js";
@@ -21,6 +23,8 @@ export interface RunComparison {
   after: RunHeader;
   lines: LineComparison;
   image: ComparisonImage;
+  /** How often each analytics event fired; undefined when the project has no analytics section. */
+  events?: EventComparison | undefined;
   warnings: string[];
 }
 
@@ -42,8 +46,16 @@ export async function compareRuns(folder: string, request: CompareRequest = {}):
   const [older, newer] = first < second ? [first, second] : [second, first];
   const [before, after] = await Promise.all([readRun(folder, older), readRun(folder, newer)]);
   const image = await compareImage(folder, before.id, after.id);
+  const { events, eventWarnings } = await eventsOf(folder, before.id, after.id);
   const hasCrash = before.outcome?.kind === "crashed" || after.outcome?.kind === "crashed";
-  if (before.lines.length === 0 && after.lines.length === 0 && image.kind !== "saved" && !hasCrash)
+  const hasEvents = (events?.counts.length ?? 0) > 0;
+  if (
+    before.lines.length === 0 &&
+    after.lines.length === 0 &&
+    image.kind !== "saved" &&
+    !hasCrash &&
+    !hasEvents
+  )
     throw new Error(`Runs ${before.id} and ${after.id} have no lines, so there's nothing to compare.`);
   const lines = compareLines(bodies(before), bodies(after));
   return {
@@ -51,8 +63,27 @@ export async function compareRuns(folder: string, request: CompareRequest = {}):
     after,
     lines,
     image,
-    warnings: [...passedOver(unreadable), ...warnings(before, after), ...pairingWarnings(lines)],
+    events,
+    warnings: [
+      ...passedOver(unreadable),
+      ...warnings(before, after),
+      ...pairingWarnings(lines),
+      ...eventWarnings,
+    ],
   };
+}
+
+/** The runs' events compared; a project whose events can't be read, such as for a bad `replay.json`, gets a warning. */
+async function eventsOf(
+  folder: string,
+  beforeId: number,
+  afterId: number,
+): Promise<{ events: EventComparison | undefined; eventWarnings: string[] }> {
+  try {
+    return { events: await compareEvents(folder, beforeId, afterId), eventWarnings: [] };
+  } catch (error) {
+    return { events: undefined, eventWarnings: [`Events not compared: ${errorText(error)}`] };
+  }
 }
 
 interface ResolvedIds {

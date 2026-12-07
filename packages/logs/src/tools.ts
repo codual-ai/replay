@@ -119,7 +119,7 @@ function registerCompareTool(server: McpServer, folder: string): void {
     "compare_runs",
     {
       description:
-        "Compares two saved runs, by default the tag's last two, pairing lines by their label (such as `subtotal:`) rather than position. Returns markdown for a pull request: what changed, what's new, what's gone. The older run is the one before. When both runs have screenshots, it also saves them side by side as one image and returns its path; local paths don't show in a pull request, so drag that file into the pull request.",
+        "Compares two saved runs, by default the tag's last two, pairing lines by their label (such as `subtotal:`) rather than position. Returns markdown for a pull request: what changed, what's new, what's gone; with an analytics section in replay.json, also how often each event fired in each run. The older run is the one before. When both runs have screenshots, it also saves them side by side as one image and returns its path; local paths don't show in a pull request, so drag that file into the pull request.",
       inputSchema: z.strictObject({
         runA: runRefSchema.optional(),
         runB: runRefSchema.optional(),

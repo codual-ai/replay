@@ -80,7 +80,8 @@ function eventLine({ name, properties, sentAt, from }: AnalyticsEvent): string {
 }
 
 /** The text on one line: newlines, returns and tabs written as `\\n`, `\\r` and `\\t`. */
-const oneLine = (text: string) => text.replace(/[\n\r\t]/g, (found) => JSON.stringify(found).slice(1, -1));
+export const oneLine = (text: string) =>
+  text.replace(/[\n\r\t]/g, (found) => JSON.stringify(found).slice(1, -1));
 
 const valueText = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
 

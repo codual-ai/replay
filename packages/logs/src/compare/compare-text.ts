@@ -1,3 +1,6 @@
+import type { EventComparison, EventCount } from "../analytics/compare-events.js";
+import { oneLine as eventOneLine } from "../analytics/events-text.js";
+import { withoutControlCharacters } from "../lines.js";
 import type { RunHeader } from "../runs.js";
 import { MOMENT_TEXT, type Moment } from "../screenshots/run-screenshots.js";
 import type { ComparisonImage } from "./compare-image.js";
@@ -48,7 +51,86 @@ export function comparisonText(
           lines.unchanged.map(({ text }) => text),
         )
       : unchangedCount(lines.unchanged.length)),
+    ...eventsText(comparison, showAll),
   ].join("\n");
+}
+
+/** Events grouped as lines are: counts that changed, names only in one run, and the unchanged ones on request. */
+function eventCountGroups({ counts }: EventComparison) {
+  return {
+    changed: counts.filter(({ before, after }) => before > 0 && after > 0 && before !== after),
+    onlyBefore: counts.filter(({ after }) => after === 0),
+    onlyAfter: counts.filter(({ before }) => before === 0),
+    unchanged: counts.filter(({ before, after }) => before === after),
+  };
+}
+
+type EventGroups = ReturnType<typeof eventCountGroups>;
+
+/** `Events: 1 changed · 0 new · 1 gone · 3 unchanged`. */
+const eventsSummary = (groups: EventGroups) =>
+  [
+    `${groups.changed.length} changed`,
+    `${groups.onlyAfter.length} new`,
+    `${groups.onlyBefore.length} gone`,
+    `${groups.unchanged.length} unchanged`,
+  ].join(" · ");
+
+const times = (count: number) => `×${count}`;
+
+/** An event's name as the app sent it, safe for the terminal and on one line. */
+const shownName = ({ name }: EventCount) => withoutControlCharacters(eventOneLine(name));
+
+const unchangedEvents = (count: number) =>
+  count === 0 ? [] : ["", `${count} ${count === 1 ? "event" : "events"} unchanged; --all lists them.`];
+
+function eventsText({ before, after, events }: RunComparison, showAll: boolean): string[] {
+  if (events === undefined) return [];
+  const groups = eventCountGroups(events);
+  const counted = (list: readonly EventCount[], side: "before" | "after") =>
+    list.map((count) => `${shownName(count)} ${times(count[side])}`);
+  return [
+    "",
+    `Events: ${eventsSummary(groups)}`,
+    ...events.notes.map((note) => `  ${note}`),
+    ...section(
+      "Events changed:",
+      groups.changed.map((count) => `${shownName(count)} ${times(count.before)} → ${times(count.after)}`),
+    ),
+    ...section(`Events only in run ${before.id}:`, counted(groups.onlyBefore, "before")),
+    ...section(`Events only in run ${after.id}:`, counted(groups.onlyAfter, "after")),
+    ...(showAll
+      ? section("Events unchanged:", counted(groups.unchanged, "after"))
+      : unchangedEvents(groups.unchanged.length)),
+  ];
+}
+
+/** The markdown's events part takes at most this many characters, so the lines' table still shows. */
+const MAX_EVENTS_MARKDOWN_LENGTH = 5_000;
+
+function eventsMarkdown({ events }: RunComparison, showAll: boolean): string[] {
+  if (events === undefined) return [];
+  const groups = eventCountGroups(events);
+  const top = ["", `**Events** · ${eventsSummary(groups)}`];
+  const notes = itemsThatFit(
+    events.notes.map((note) => `> ${codeSpan(shortened(oneLine(note)))}`),
+    MAX_EVENTS_MARKDOWN_LENGTH / 4,
+  );
+  const rows = [
+    ...groups.changed.map((count) => row(shownName(count), times(count.before), times(count.after))),
+    ...groups.onlyAfter.map((count) => row(shownName(count), undefined, times(count.after))),
+    ...groups.onlyBefore.map((count) => row(shownName(count), times(count.before), undefined)),
+    ...(showAll
+      ? groups.unchanged.map((count) => row(shownName(count), times(count.before), times(count.after)))
+      : []),
+  ];
+  if (rows.length === 0) return [...top, ...notes, "", "No event count changed."];
+  const table = ["| Event | Before | After |", "| --- | --- | --- |"];
+  const budget =
+    MAX_EVENTS_MARKDOWN_LENGTH - HIDDEN_NOTE_LENGTH - [...top, ...notes, ...table].join("\n").length;
+  const shown = itemsThatFit(rows, budget);
+  const hiddenRows = hiddenNote(rows.length - shown.length, "events");
+  return [...top, ...notes, "", ...table, ...shown, ...(hiddenRows.length === 0 ? [] : ["", ...hiddenRows])];
 }
 
 /** The markdown stays under about this many characters, well inside a pull request description. */
@@ -78,12 +160,20 @@ export function comparisonMarkdown(
     ...lines.onlyBefore.map((line) => row(line.label, line.value, undefined)),
     ...(showAll ? lines.unchanged.map((line) => row(line.label, line.value, line.value)) : []),
   ];
-  if (rows.length === 0) return [...top, "", "No line changed."].join("\n");
+  const events = eventsMarkdown(comparison, showAll);
+  if (rows.length === 0) return [...top, "", "No line changed.", ...events].join("\n");
   const table = ["| Line | Before | After |", "| --- | --- | --- |"];
-  const budget = MAX_MARKDOWN_LENGTH - HIDDEN_NOTE_LENGTH - [...top, ...table].join("\n").length;
+  const budget = MAX_MARKDOWN_LENGTH - HIDDEN_NOTE_LENGTH - [...top, ...table, ...events].join("\n").length;
   const shown = itemsThatFit(rows, budget);
   const hiddenRows = hiddenNote(rows.length - shown.length, "rows");
-  return [...top, "", ...table, ...shown, ...(hiddenRows.length === 0 ? [] : ["", ...hiddenRows])].join("\n");
+  return [
+    ...top,
+    "",
+    ...table,
+    ...shown,
+    ...(hiddenRows.length === 0 ? [] : ["", ...hiddenRows]),
+    ...events,
+  ].join("\n");
 }
 
 /** `Run 2 → run 3 · TASK-123`, naming both tags when they differ. */

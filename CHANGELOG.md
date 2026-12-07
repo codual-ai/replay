@@ -9,6 +9,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- `replay compare` and `compare_runs` show how often each analytics event fired in the two runs (changed, new,
+  gone; unchanged with `--all`) when `replay.json` has an analytics section. Property values aren't compared.
 - `get_events` over MCP shows a run's analytics events, grouped or one line each, and checks them as
   `replay events --expect` does.
 - `replay events <run> --expect <checks.json>` checks a run's events (exact name, `never`, exactly or at least
