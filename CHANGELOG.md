@@ -30,6 +30,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Fixed
 
+- Saved network logs no longer keep personal data in plain text: email addresses, phone numbers, IP addresses
+  and the values of fields named for personal data (such as `email`, `userId` or `device_id`) become `[hidden]`.
 - Screenshots (`.replay/screenshots`) and comparison pictures (`.replay/compare`) are kept out of git, as runs are.
   To stop tracking pictures already committed: `git rm -r --cached .replay/screenshots .replay/compare`.
 - First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a
