@@ -9,6 +9,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- Analytics events: `readEvents` turns a run's saved requests into events (name, properties, request), as the
+  `analytics` section of `replay.json` describes them, personal data hidden.
 - `replay.json`, the project's settings: `"network": false` turns off recording the app's requests, and
   `hideFields` names more fields whose values are saved as `[hidden]`. `--no-network` turns recording off for one run.
 - Network logs: a launched run saves the app's HTTP(S) requests, secrets hidden (iOS simulator for now). `replay

@@ -1,6 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
+import { analyticsSettingsSchema } from "../analytics/analytics-settings.js";
 import { hasCode } from "../has-code.js";
 
 /** The project's settings file, in the app's folder. */
@@ -24,6 +25,7 @@ const settingsSchema = z.strictObject({
     .array(fieldName)
     .max(MAX_HIDDEN_FIELDS, `lists more than ${MAX_HIDDEN_FIELDS} fields`)
     .optional(),
+  analytics: analyticsSettingsSchema.optional(),
 });
 
 /** What `replay.json` sets for the project; all optional. */

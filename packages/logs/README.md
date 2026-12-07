@@ -107,6 +107,14 @@ The main entry is what the `replay` command is built from. It isn't documented y
 - `addDebugLog`, `listDebugLogs` and `removeDebugLogs` add tagged log lines to source files and take them out.
 - `registerTools(server, folder)` adds the agent's tools to an MCP server you create.
 
+### Analytics events
+
+`readEvents(folder, run)` reads the analytics events a run's app sent from its saved requests, as the `analytics`
+section of `replay.json` says: which requests carry events (`urlContains`, optional `method`), how the JSON body
+holds them (`"body"`: `"event"`, `"array"`, or `"batch"` with the array at `list`), and the field paths of each
+event's `name` (several are joined by `:`) and `properties` (else the whole event but its name). Each event has its
+name, properties, send time and request number; properties are hidden as network logs are, `hideFields` included.
+
 ### Network requests
 
 A launched run also saves the app's HTTP(S) requests as `.replay/runs/<n>/network.jsonl`: one JSON line per
