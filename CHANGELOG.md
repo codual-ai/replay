@@ -42,7 +42,7 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Changed in the library
 
-- Runs apps with `@codual/runner` 0.3.1, and takes its Xcode advice from the runner.
+- Runs apps with `@codual/runner` 0.4.0, and takes its Xcode advice from the runner.
 
 ## @codual/replay 0.1.1
 
