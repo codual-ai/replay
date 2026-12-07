@@ -8,6 +8,8 @@ import { recordNetwork } from "../src/network/network-recording.js";
 import { MAX_BODY_BYTES, redactEntry } from "../src/network/redact-entry.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
+const NO_HIDING = { secrets: [], hideFields: [] };
+
 const TOKEN = "sk_live_TEST123";
 
 const postEntry = (overrides: Partial<NetworkEntry> = {}): NetworkEntry => ({
@@ -113,7 +115,10 @@ describe("redacting a request", () => {
 describe("saving a run's requests", () => {
   it("saves them redacted, one JSON line each, next to the run's other files", async () => {
     const folder = await tempFolder();
-    await saveNetwork(folder, 4, [postEntry(), postEntry({ method: "GET" })], [TOKEN]);
+    await saveNetwork(folder, 4, [postEntry(), postEntry({ method: "GET" })], {
+      secrets: [TOKEN],
+      hideFields: [],
+    });
     const saved = await readSaved(folder, 4);
     expect(saved.map((entry) => entry.method)).toEqual(["POST", "GET"]);
     expect(await readFile(savedFile(folder, 4), "utf8")).not.toContain(TOKEN);
@@ -121,8 +126,8 @@ describe("saving a run's requests", () => {
 
   it("replaces a file an earlier run of the same number left, and writes none for no requests", async () => {
     const folder = await tempFolder();
-    await saveNetwork(folder, 1, [postEntry()], []);
-    await saveNetwork(folder, 1, [], []);
+    await saveNetwork(folder, 1, [postEntry()], NO_HIDING);
+    await saveNetwork(folder, 1, [], NO_HIDING);
     await expect(readFile(savedFile(folder, 1))).rejects.toThrow("ENOENT");
   });
 
@@ -130,9 +135,9 @@ describe("saving a run's requests", () => {
     const folder = await tempFolder();
     const outside = path.join(await tempFolder(), "elsewhere.jsonl");
     await writeFile(outside, "kept");
-    await saveNetwork(folder, 1, [], []);
+    await saveNetwork(folder, 1, [], NO_HIDING);
     await symlink(outside, savedFile(folder, 1));
-    await saveNetwork(folder, 1, [postEntry()], []);
+    await saveNetwork(folder, 1, [postEntry()], NO_HIDING);
     expect(await readFile(outside, "utf8")).toBe("kept");
     expect(await readSaved(folder, 1)).toHaveLength(1);
   });

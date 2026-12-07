@@ -72,6 +72,7 @@ The alias lasts until you close the terminal. Add it to your shell profile to ke
 | `--status <code or class>` | `network` | None | Shows only requests that got this status, such as `404`, or class, such as `4xx`. |
 | `--method <method>` | `network` | None | Shows only requests with this method, such as `POST`. |
 | `--json` | `network` | Off | Prints the matching requests in full, headers and bodies included, one JSON line each. |
+| `--no-network` | `logs <tag>`, `run` | Recording on | Leaves out the app's requests for this run. |
 | `--expression <code>` | `logs add` | None | Code whose value the debug log prints. |
 | `--help`, `-h` | Every command | | Shows the help. |
 | `--version`, `-v` | `replay` alone | | Shows the version. |
@@ -190,12 +191,32 @@ repository. Replay never installs hooks itself.
 exec node /path/to/replay/apps/cli/dist/cli.js logs check
 ```
 
+## Project settings
+
+`replay.json` in your app's folder sets how Replay treats the project. Every field is optional, and without the
+file Replay uses its defaults.
+
+```json
+{
+  "network": false,
+  "hideFields": ["cust_ref", "loyalty_number"]
+}
+```
+
+| Field | Default | What it does |
+| --- | --- | --- |
+| `network` | `true` | `false` turns off recording the app's requests: runs save no network log, and their notes say "Network log off for this project." |
+| `hideFields` | None | Field names whose values the network log saves as `[hidden]`, beside the built-in personal ones such as `email` or `userId`. A name matches by its word parts, so `cust_ref` also hides `custRef` and `order_cust_ref`. |
+
+Replay checks the file before building and names each field it can't use.
+
 ## Where things go
 
 In your app's folder:
 
 | Path | What it holds | In git |
 | --- | --- | --- |
+| `replay.json` | The project's settings. | Commit it. |
 | `.replay/steps/<name>.json` | Recorded steps. | Commit it with the bug. |
 | `.replay/debug-logs.json` | The debug logs Replay added. | Not ignored by Replay. |
 | `.replay/runs/<n>.log` | A run's tagged lines. | Kept out. |

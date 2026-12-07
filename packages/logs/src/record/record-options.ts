@@ -13,4 +13,6 @@ export interface RecordOptions {
   hurry?: AbortSignal;
   /** Values, such as a token, written as `[secret]` in the app's saved requests. */
   secrets?: readonly string[];
+  /** False records none of the app's requests in this run, whatever `replay.json` says. */
+  network?: boolean;
 }

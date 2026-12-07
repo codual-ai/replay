@@ -6,6 +6,7 @@ import { recordNetwork } from "../network/network-recording.js";
 import { replayRunner } from "../replay-runner.js";
 import type { Run } from "../runs.js";
 import { runScreenshots } from "../screenshots/run-screenshots.js";
+import { readSettings } from "../settings/project-settings.js";
 import type { Tag } from "../tag.js";
 import { timeoutSignal } from "../timeout-signal.js";
 import { anySignal, whenAborted } from "./abort-signals.js";
@@ -65,6 +66,7 @@ async function launchAndCapture<T>(
 ): Promise<DrivenRun<T>> {
   const { signal, onStatus } = options;
   const app = await findApp(folder, signal);
+  const settings = await readSettings(folder);
   const runner = replayRunner();
   const simulator = await runner.openSimulator(signal);
   try {
@@ -82,7 +84,8 @@ async function launchAndCapture<T>(
         options.onLine?.(line);
       },
     });
-    const network = recordNetwork(networkCaptureFor("ios-simulator"), { ...options, note: lines.note });
+    const capture = networkCaptureFor("ios-simulator", { isOnForRun: options.network !== false, settings });
+    const network = recordNetwork(capture, { ...options, hideFields: settings.hideFields, note: lines.note });
     const log = await startUnifiedLog(simulator.udid, tag, lines.add, signal);
     let launched: Launched<T>;
     try {

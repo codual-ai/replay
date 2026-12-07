@@ -1,0 +1,68 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { z } from "zod";
+import { hasCode } from "../has-code.js";
+
+/** The project's settings file, in the app's folder. */
+export const SETTINGS_FILE = "replay.json";
+
+/** A field name to hide: up to 64 letters, digits, `_`, `-` and `.`, as field names are written. */
+const FIELD_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+const HAS_LETTER_OR_DIGIT = /[A-Za-z0-9]/;
+const MAX_HIDDEN_FIELDS = 100;
+/** A settings file is a few lines; a bigger one is refused before it is read as JSON. */
+const MAX_FILE_BYTES = 64 * 1024;
+
+const fieldName = z
+  .string()
+  .regex(FIELD_NAME, "has to be a field name: up to 64 letters, digits, _, - or .")
+  .regex(HAS_LETTER_OR_DIGIT, "has to hold a letter or digit");
+
+const settingsSchema = z.strictObject({
+  network: z.boolean().optional(),
+  hideFields: z
+    .array(fieldName)
+    .max(MAX_HIDDEN_FIELDS, `lists more than ${MAX_HIDDEN_FIELDS} fields`)
+    .optional(),
+});
+
+/** What `replay.json` sets for the project; all optional. */
+export type ProjectSettings = z.infer<typeof settingsSchema>;
+
+/** The project's settings; none when there is no `replay.json`. Fails, naming each bad field, when it isn't valid. */
+export async function readSettings(folder: string): Promise<ProjectSettings> {
+  const text = await readFile(path.join(folder, SETTINGS_FILE), "utf8").catch((error: unknown) => {
+    if (hasCode(error, "ENOENT")) return undefined;
+    throw error;
+  });
+  if (text === undefined) return {};
+  if (Buffer.byteLength(text) > MAX_FILE_BYTES)
+    throw new Error(`${SETTINGS_FILE} is too big for a settings file.`);
+  const parsed = settingsSchema.safeParse(parseJson(text));
+  if (!parsed.success) throw new Error(`${SETTINGS_FILE} isn't valid:\n${describeIssues(parsed.error)}`);
+  return parsed.data;
+}
+
+const JSON_ERROR_LINE = /\(line (\d+) column \d+\)/;
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    const line = error instanceof Error ? JSON_ERROR_LINE.exec(error.message)?.[1] : undefined;
+    throw new Error(`${SETTINGS_FILE} isn't valid JSON${line === undefined ? "" : ` (line ${line})`}.`);
+  }
+}
+
+function describeIssues(error: z.ZodError): string {
+  return error.issues.map((issue) => `- ${fieldPath(issue)}: ${issueMessage(issue)}`).join("\n");
+}
+
+function fieldPath(issue: z.core.$ZodIssue): string {
+  return issue.path.length === 0 ? "(top level)" : issue.path.map(String).join(".");
+}
+
+function issueMessage(issue: z.core.$ZodIssue): string {
+  if (issue.code === "unrecognized_keys") return `has a field it doesn't know: ${issue.keys.join(", ")}`;
+  return issue.message;
+}

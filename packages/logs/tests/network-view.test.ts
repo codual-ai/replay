@@ -9,6 +9,9 @@ import { readNetwork } from "../src/network/read-network.js";
 import { saveRun } from "../src/runs.js";
 import { parseTag } from "../src/tag.js";
 import { tempFolder } from "./helpers/fake-tools.js";
+
+const NO_HIDING = { secrets: [], hideFields: [] };
+
 import { callText, connect } from "./helpers/mcp.js";
 
 const tag = parseTag("TASK-1");
@@ -48,7 +51,7 @@ async function savedRuns(...runs: { entries: NetworkEntry[]; notes?: string[] }[
   const folder = await tempFolder();
   for (const { entries, notes = [] } of runs) {
     const { id } = await saveRun(folder, tag, [], notes);
-    await saveNetwork(folder, id, entries, []);
+    await saveNetwork(folder, id, entries, NO_HIDING);
   }
   return folder;
 }

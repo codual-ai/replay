@@ -21,12 +21,18 @@ export async function logs(args: readonly string[]): Promise<void> {
   const { positionals, values } = parseArgs({
     args: [...args],
     allowPositionals: true,
-    options: { attach: { type: "boolean", default: false }, device: { type: "string" } },
+    allowNegative: true,
+    options: {
+      attach: { type: "boolean", default: false },
+      device: { type: "string" },
+      network: { type: "boolean", default: true },
+    },
   });
   const [tagText, folderText, ...extra] = positionals;
   if (tagText === undefined) throw new Error("Name the tag to show, such as replay logs TASK-123.");
   if (extra.length > 0) throw new Error(`Unknown arguments: ${extra.join(" ")}.`);
   if (values.device !== undefined && !values.attach) throw new Error("--device only goes with --attach.");
+  if (!values.network && values.attach) throw new Error("--no-network goes with a launch, not --attach.");
   const tag = parseTag(tagText);
   const folder = await resolveAppFolder(folderText);
   // The first Ctrl+C stops capturing and saves the run; a second one cuts the waits while stopping short.
@@ -41,7 +47,7 @@ export async function logs(args: readonly string[]): Promise<void> {
     if (values.attach) process.stderr.write(`${ATTACH_NOTE} Or run without --attach to catch print() too.\n`);
     const run = values.attach
       ? await recordAttached(folder, tag, { ...options, device: values.device })
-      : await recordLaunch(folder, tag, options);
+      : await recordLaunch(folder, tag, { ...options, network: values.network });
     writeSavedRun(folder, run);
   } finally {
     stops.dispose();

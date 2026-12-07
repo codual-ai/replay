@@ -66,5 +66,8 @@ describe("replay logs", () => {
     expect(["add", "list", "remove", "check"].every(isDebugLogCommand)).toBe(true);
     expect(isDebugLogCommand("CDL-2")).toBe(false);
     await expect(logs(["list", "CDL-2", "extra"])).rejects.toThrow("Unknown arguments: extra.");
+    await expect(logs(["CDL-2", ".", "--attach", "--no-network"])).rejects.toThrow(
+      "--no-network goes with a launch, not --attach.",
+    );
   });
 });

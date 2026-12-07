@@ -1,4 +1,4 @@
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -140,6 +140,32 @@ describe("recording a launch", () => {
     expect((await readRun(folder, run.id)).notes).toEqual([
       "Network log unavailable: this iOS version isn't supported yet.",
     ]);
+  });
+
+  it("records no requests when replay.json or the run turns it off, and says so", async () => {
+    for (const [settings, network, note] of [
+      ['{ "network": false }', true, "Network log off for this project."],
+      [undefined, false, "Network log off for this run."],
+    ] as const) {
+      const { folder, replies } = await buildableApp();
+      if (settings !== undefined) await writeFile(path.join(folder, "replay.json"), settings);
+      const calls = await fakeTools([
+        ...replies,
+        logStream([]),
+        { call: ["xcrun", "simctl", "launch"], stdout: "Shop: 42\n" },
+      ]);
+      const run = await recordLaunch(folder, tag, { network });
+      expect((await readRun(folder, run.id)).notes).toEqual([note]);
+      expect((await calls()).some((call) => call.includes("clang"))).toBe(false);
+    }
+  });
+
+  it("refuses a replay.json that isn't valid before building", async () => {
+    const { folder, replies } = await buildableApp();
+    await writeFile(path.join(folder, "replay.json"), '{ "network": "off" }');
+    const calls = await fakeTools(replies);
+    await expect(recordLaunch(folder, tag)).rejects.toThrow("replay.json isn't valid:\n- network:");
+    expect((await calls()).some((call) => call[1] === "build")).toBe(false);
   });
 
   it("stops before capturing when aborted during the build", async () => {

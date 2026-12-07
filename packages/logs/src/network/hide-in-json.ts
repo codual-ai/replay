@@ -1,4 +1,4 @@
-import { type FieldKind, fieldKind, hideFieldValue } from "./personal-names.js";
+import { type FieldKind, fieldKind, hideFieldValue, type KindOf } from "./personal-names.js";
 import { HIDDEN_MARK } from "./personal-text.js";
 
 /** An object or array being read, and the kind of field its values are under. */
@@ -16,10 +16,10 @@ const WHITESPACE = /\s/;
 const LITERAL_START = /[-\d tfn]/;
 
 /**
- * JSON text with each value hidden as its field's name says (see `fieldKind`), read token by token so the layout,
+ * JSON text with each value hidden as its field's name says (see `fieldKind`, or `kindOf`), read token by token so the layout,
  * the numbers and a body cut short all stay as they are; keys are kept.
  */
-export function hideInJson(text: string): string {
+export function hideInJson(text: string, kindOf: KindOf = fieldKind): string {
   const containers: Container[] = [];
   let shown = "";
   let at = 0;
@@ -30,7 +30,7 @@ export function hideInJson(text: string): string {
       const end = stringEnd(text, at);
       const token = text.slice(at, end);
       if (current?.isObject === true && nextNonSpace(text, end) === ":") {
-        current.key = fieldKind(keyText(token));
+        current.key = kindOf(keyText(token));
         shown += token;
       } else {
         shown += hiddenString(token, valueKind(current));

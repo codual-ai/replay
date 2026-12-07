@@ -11,17 +11,23 @@ const NETWORK_FILE = "network.jsonl";
 export const networkFile = (folder: string, id: number) =>
   path.join(folder, ".replay", runSubfolder(id), NETWORK_FILE);
 
-/** Saves the run's requests, redacted with `secrets`, as JSON lines in `.replay/runs/<id>/network.jsonl`. */
+/** What saving hides: exact values as `[secret]`, and the values of these fields as `[hidden]`. */
+export interface Hiding {
+  secrets: readonly string[];
+  hideFields: readonly string[];
+}
+
+/** Saves the run's requests, redacted as `hiding` says, as JSON lines in `.replay/runs/<id>/network.jsonl`. */
 export async function saveNetwork(
   folder: string,
   id: number,
   entries: readonly NetworkEntry[],
-  secrets: readonly string[],
+  { secrets, hideFields }: Hiding,
 ): Promise<void> {
   const file = path.join(await replaySubfolderInside(folder, runSubfolder(id)), NETWORK_FILE);
   // A link, or a file left by an earlier run of this number, would otherwise stay in its place.
   await rm(file, { force: true });
   if (entries.length === 0) return;
-  const lines = entries.map((entry) => `${JSON.stringify(redactEntry(entry, secrets))}\n`);
+  const lines = entries.map((entry) => `${JSON.stringify(redactEntry(entry, secrets, hideFields))}\n`);
   await writeFile(file, lines.join(""), { flag: "wx" });
 }

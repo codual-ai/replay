@@ -4,6 +4,7 @@ Usage:
   replay logs <tag> [folder]
       Build the app in the folder, launch it on Codual's own simulator and show the lines holding [tag]
       from print() and the unified log, until the app exits or Ctrl+C. Saves them in .replay/runs.
+      --no-network leaves out the app's requests for this run.
   replay logs <tag> [folder] --attach [--device <udid>]
       Read the unified log of the app already running on the booted simulator instead.
   replay run <tag> [folder] --record <name>
@@ -12,6 +13,7 @@ Usage:
   replay run <tag> [folder] --steps <name>
       Launch the app and replay the steps, then save the tagged lines as a run. Stops at the first step
       it can't do, with a screenshot, and never taps a risky element unless it was recorded with --confirm.
+      --no-network leaves out the app's requests here too.
   replay logs add <tag> <file>:<line> [message] [--expression <code>]
       Add a log line holding [tag] above the line, marked so Replay can remove exactly it.
   replay logs list [tag]

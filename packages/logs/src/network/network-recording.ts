@@ -11,6 +11,8 @@ interface RecordingOptions {
   note: (text: string) => void;
   onStatus?: ((text: string) => void) | undefined;
   secrets?: readonly string[] | undefined;
+  /** Field names whose values are saved as `[hidden]`, beside the built-in personal ones. */
+  hideFields?: readonly string[] | undefined;
 }
 
 /**
@@ -19,7 +21,7 @@ interface RecordingOptions {
  */
 export function recordNetwork(
   startCapture: StartNetworkCapture,
-  { note, onStatus, secrets = [] }: RecordingOptions,
+  { note, onStatus, secrets = [], hideFields = [] }: RecordingOptions,
 ) {
   const noteNetwork = (text: string) => note(`${NETWORK_NOTE}: ${text}`);
   let capture: NetworkCapture | undefined;
@@ -57,7 +59,7 @@ export function recordNetwork(
     },
     /** Saves the requests with the run, as `.replay/runs/<id>/network.jsonl`. */
     save: (folder: string, id: number) =>
-      saveNetwork(folder, id, entries, secrets).catch((error: unknown) =>
+      saveNetwork(folder, id, entries, { secrets, hideFields }).catch((error: unknown) =>
         onStatus?.(`Couldn't save the run's requests: ${errorText(error)}`),
       ),
   };

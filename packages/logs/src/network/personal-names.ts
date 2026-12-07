@@ -63,6 +63,27 @@ export function fieldKind(name: string): FieldKind {
   return ORDINARY_WORDS.has(last) ? "ordinary" : "other";
 }
 
+/** A field's kind, read from its name. */
+export type KindOf = (name: string) => FieldKind;
+
+/**
+ * Like `fieldKind`, with the project's own names (`hideFields` in `replay.json`) personal too, matched by word parts
+ * as the built-in names are: a name matches when its parts end with one's parts, so `cust_ref` matches `custRef`
+ * and `order_cust_ref`, but not `cust_ref_count`.
+ */
+export function fieldKindWith(names: readonly string[]): KindOf {
+  const named = names.map(wordParts).filter((parts) => parts.length > 0);
+  if (named.length === 0) return fieldKind;
+  return (name) => {
+    // Only the name's end is matched, so a long name is cut to its end rather than passed over.
+    const parts = wordParts(name.slice(-MAX_NAME_LENGTH));
+    return named.some((own) => endsWith(parts, own)) ? "personal" : fieldKind(name);
+  };
+}
+
+const endsWith = (parts: readonly string[], end: readonly string[]) =>
+  end.length <= parts.length && end.every((part, index) => parts[parts.length - end.length + index] === part);
+
 /** A value under a field of this kind: hidden whole when personal, as it is when ordinary, else checked. */
 export function hideFieldValue(kind: FieldKind, value: string): string {
   if (kind === "personal") return HIDDEN_MARK;

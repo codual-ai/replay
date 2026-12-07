@@ -32,7 +32,12 @@ export async function run(args: readonly string[]): Promise<void> {
   const { positionals, values } = parseArgs({
     args: [...args],
     allowPositionals: true,
-    options: { record: { type: "string" }, steps: { type: "string" } },
+    allowNegative: true,
+    options: {
+      record: { type: "string" },
+      steps: { type: "string" },
+      network: { type: "boolean", default: true },
+    },
   });
   const [tagText, folderText, ...extra] = positionals;
   if (tagText === undefined) throw new Error(`Name the tag to capture. ${USAGE}`);
@@ -44,10 +49,10 @@ export async function run(args: readonly string[]): Promise<void> {
   try {
     switch (mode.kind) {
       case "record":
-        await record(folder, tag, mode.name, stops);
+        await record(folder, tag, mode.name, captureOptions(stops, values.network), stops);
         break;
       case "replay":
-        await replay(folder, tag, mode.name, stops);
+        await replay(folder, tag, mode.name, captureOptions(stops, values.network), stops);
         break;
     }
   } finally {
@@ -64,16 +69,25 @@ function parseMode({ record, steps }: { record?: string | undefined; steps?: str
   throw new Error(USAGE);
 }
 
-const captureOptions = (stops: Stops) => ({
+type CaptureOptions = ReturnType<typeof captureOptions>;
+
+const captureOptions = (stops: Stops, network: boolean) => ({
+  network,
   signal: stops.stop,
   hurry: stops.hurry,
   onLine: (line: LogLine) => process.stdout.write(`${displayLine(line)}\n`),
   onStatus: (text: string) => process.stderr.write(`${text}\n`),
 });
 
-async function replay(folder: string, tag: Tag, name: StepName, stops: Stops): Promise<void> {
+async function replay(
+  folder: string,
+  tag: Tag,
+  name: StepName,
+  options: CaptureOptions,
+  stops: Stops,
+): Promise<void> {
   const { run, result } = await replayLaunch(folder, tag, name, {
-    ...captureOptions(stops),
+    ...options,
     waitForSignIn: process.stdin.isTTY
       ? (question, signal) => waitForEnter(question, signal ?? stops.stop, stops)
       : undefined,
@@ -94,8 +108,14 @@ async function waitForEnter(question: string, signal: AbortSignal, stops: Stops)
   }
 }
 
-async function record(folder: string, tag: Tag, name: StepName, stops: Stops): Promise<void> {
-  const session = startRecording(folder, tag, name, captureOptions(stops));
+async function record(
+  folder: string,
+  tag: Tag,
+  name: StepName,
+  options: CaptureOptions,
+  stops: Stops,
+): Promise<void> {
+  const session = startRecording(folder, tag, name, options);
   process.stderr.write(`${RECORD_HELP}\n`);
   show(await session.send({ kind: "screen" }));
   const input = createInterface({ input: process.stdin, output: process.stderr, prompt: "replay> " });
