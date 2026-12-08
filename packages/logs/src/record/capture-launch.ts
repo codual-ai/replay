@@ -35,6 +35,8 @@ interface Capture {
   log: ToolProcess;
   lines: Collector;
   screenshots: RunScreenshots;
+  /** Runs once capturing ended on its own (not the app exiting, nor the user stopping), before the app is quit. */
+  beforeQuit?: ((signal: AbortSignal) => Promise<void>) | undefined;
 }
 
 /** What capturing returned, and the app's process and how its run ended, once the app has quit. */
@@ -42,10 +44,10 @@ export type Launched<T> = { result: T } & Pick<AppRun, "pid" | "launchedAt" | "e
 
 /**
  * Launches the app with its output captured while `capturing` runs; the app exiting or the log stopping aborts it.
- * Takes the end screenshot while the app still runs, then quits it.
+ * Takes the end screenshot while the app still runs, runs `beforeQuit` when capturing ended on its own, then quits it.
  */
 export async function captureLaunch<T>(
-  { simulator, bundleId, environment, tag, log, lines, screenshots }: Capture,
+  { simulator, bundleId, environment, tag, log, lines, screenshots, beforeQuit }: Capture,
   capturing: Capturing<T>,
   { signal, hurry, onStatus }: RecordOptions,
 ): Promise<Launched<T>> {
@@ -90,6 +92,11 @@ export async function captureLaunch<T>(
     if (ended.kind === "log-stopped") ending.abort(new Error(logStoppedNote(ended.exit)));
     const { result } = await captured;
     await screenshots.takeEnd();
+    if (beforeQuit !== undefined && ended.kind === "captured" && !signal?.aborted) {
+      // Whatever beforeQuit does to the screen isn't the app's.
+      await screenshots.stop();
+      await beforeQuit(anySignal(signal, hurry));
+    }
     if (ended.kind === "app-exited") onStatus?.(appExitedText(ended.exit));
     if (ended.kind === "log-stopped") lines.note(logStoppedNote(ended.exit));
     else await drainLog(hurry);

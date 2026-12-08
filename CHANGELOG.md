@@ -9,6 +9,9 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- With an `analytics` section in `replay.json` and the network log on, a run that ends on its own sends the app to the background and waits
+  (3 to 10 s) for its requests to finish before quitting it, so events an analytics library queued are sent within
+  the run. The run's notes say how long it waited, or how many requests were still in progress.
 - Analytics events from a run's saved log lines (`analytics.lines` in `replay.json`): a marker, then the event's
   name and JSON properties, or a JSON event. A line shows the app called its tracking code, not that the event was
   sent. `replay events`, checks, `get_events` and `compare` show where each came from (`#5` or `line 12`).

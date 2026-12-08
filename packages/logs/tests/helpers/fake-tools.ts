@@ -3,6 +3,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach } from "vitest";
 
+/** A file the fake tool writes, at the path the variable in its environment names. */
+interface FileNamedBy {
+  variable: string;
+  text: string;
+}
+
 /** What a fake tool answers to calls that start with `call` (the tool's name, then its arguments). */
 export interface FakeReply {
   call: readonly string[];
@@ -32,7 +38,7 @@ export interface FakeReply {
   /** Like `writesLastArgument`, for bytes given as base64, such as a PNG. */
   writesLastArgumentBase64?: string;
   /** Writes `text` to the file the variable names, as the app writes its requests to the file Replay gives it. */
-  writesFileNamedBy?: { variable: string; text: string };
+  writesFileNamedBy?: FileNamedBy | readonly FileNamedBy[];
 }
 
 const ORIGINAL_PATH = process.env.PATH;
@@ -72,8 +78,8 @@ if (reply.stdoutOnStop !== undefined)
 if (reply.writesLastArgument !== undefined) fs.writeFileSync(call[call.length - 1], reply.writesLastArgument);
 if (reply.writesLastArgumentBase64 !== undefined)
   fs.writeFileSync(call[call.length - 1], Buffer.from(reply.writesLastArgumentBase64, "base64"));
-if (reply.writesFileNamedBy !== undefined)
-  fs.writeFileSync(process.env[reply.writesFileNamedBy.variable], reply.writesFileNamedBy.text);
+for (const file of [].concat(reply.writesFileNamedBy || []))
+  fs.writeFileSync(process.env[file.variable], file.text);
 if (reply.makesTestPlan) {
   const products = path.join(call[call.indexOf("-derivedDataPath") + 1], "Build", "Products");
   fs.mkdirSync(products, { recursive: true });

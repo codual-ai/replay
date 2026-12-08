@@ -1,5 +1,10 @@
 import { errorText } from "../error-text.js";
-import { NETWORK_NOTE, type NetworkCapture, type StartNetworkCapture } from "./network-capture.js";
+import {
+  NETWORK_NOTE,
+  type NetworkActivity,
+  type NetworkCapture,
+  type StartNetworkCapture,
+} from "./network-capture.js";
 import type { NetworkEntry } from "./network-entry.js";
 import { saveNetwork } from "./network-file.js";
 
@@ -38,6 +43,9 @@ export function recordNetwork(
         return {};
       }
     },
+    /** What the app's requests are doing now; `unseen` when recording didn't start. */
+    readActivity: (): Promise<NetworkActivity> =>
+      capture?.readActivity() ?? Promise.resolve({ kind: "unseen" }),
     /** Ends recording, once the app has quit. */
     stop: async () => {
       const stopping = capture;

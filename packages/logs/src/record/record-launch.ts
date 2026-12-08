@@ -19,6 +19,7 @@ import {
 } from "./capture-launch.js";
 import { collectLines } from "./collect-lines.js";
 import type { RecordOptions } from "./record-options.js";
+import { type EndingApp, sendQueuedRequests } from "./send-queued-requests.js";
 import { startUnifiedLog } from "./unified-log-stream.js";
 
 /**
@@ -90,8 +91,17 @@ async function launchAndCapture<T>(
     let launched: Launched<T>;
     try {
       const environment = await network.start(signal);
+      // Analytics libraries queue events and send them later, at the latest when the app leaves the screen.
+      const endingApp: EndingApp = {
+        sendToBackground: (signal) => simulator.sendToBackground(signal),
+        readActivity: () => network.readActivity(),
+      };
+      const beforeQuit =
+        settings.analytics === undefined
+          ? undefined
+          : (signal: AbortSignal) => sendQueuedRequests(endingApp, lines.note, signal);
       launched = await captureLaunch(
-        { simulator, bundleId: built.bundleId, environment, tag, log, lines, screenshots },
+        { simulator, bundleId: built.bundleId, environment, tag, log, lines, screenshots, beforeQuit },
         capturing,
         options,
       );

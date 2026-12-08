@@ -18,6 +18,12 @@ import {
 } from "./helpers/simulator.js";
 
 const tag = parseTag("TASK-123");
+const SETTINGS_APP = "com.apple.Preferences";
+const ANALYTICS = { analytics: { lines: [{ marker: "[analytics]", format: "name-json" }] } };
+const QUIET_SINCE_LONG_AGO = {
+  variable: "SIMCTL_CHILD_CODUAL_REPLAY_NETLOG_ACTIVITY",
+  text: '{"inFlight":0,"changedAt":1}',
+};
 const LOCK_HELD = () =>
   readFile(path.join(homedir(), "Library", "Caches", "codual-runner", "locks", "replay.lock"), "utf8").then(
     () => true,
@@ -157,6 +163,63 @@ describe("recording a launch", () => {
       const run = await recordLaunch(folder, tag, { network });
       expect((await readRun(folder, run.id)).notes).toEqual([note]);
       expect((await calls()).some((call) => call.includes("clang"))).toBe(false);
+    }
+  });
+
+  it("with analytics set up, sends the app to the background and waits for its requests before quitting it", async () => {
+    const { folder, replies } = await buildableApp();
+    await writeFile(path.join(folder, "replay.json"), JSON.stringify(ANALYTICS));
+    const calls = await fakeTools([
+      ...replies,
+      logStream([]),
+      { call: ["xcrun", "simctl", "launch", OWN_UDID, SETTINGS_APP] },
+      {
+        call: ["xcrun", "simctl", "launch"],
+        stdout: "Shop: 42\n",
+        hangMs: 60_000,
+        writesFileNamedBy: [NETWORK_WATCHED, QUIET_SINCE_LONG_AGO],
+      },
+    ]);
+    const run = await recordLaunch(folder, tag, { seconds: 1 });
+    const made = await calls();
+    const backgrounded = made.findIndex((call) => call.includes(SETTINGS_APP));
+    const quit = made.findIndex((call) => call[2] === "terminate");
+    expect(backgrounded).toBeGreaterThanOrEqual(0);
+    expect(quit).toBeGreaterThan(backgrounded);
+    expect(run.notes).toEqual([
+      expect.stringMatching(
+        /^Sent the app to the background and waited 3\.\d s for its requests to finish\.$/,
+      ),
+    ]);
+  });
+
+  it("without analytics set up, or when the user stops the run, quits the app without sending it to the background", async () => {
+    for (const [settings, stops] of [
+      [undefined, false],
+      [ANALYTICS, true],
+    ] as const) {
+      const { folder, replies } = await buildableApp();
+      if (settings !== undefined) await writeFile(path.join(folder, "replay.json"), JSON.stringify(settings));
+      const calls = await fakeTools([
+        ...replies,
+        logStream([]),
+        {
+          call: ["xcrun", "simctl", "launch"],
+          stdout: "Shop: 42\n",
+          hangMs: 60_000,
+          writesFileNamedBy: [NETWORK_WATCHED, QUIET_SINCE_LONG_AGO],
+        },
+      ]);
+      const stop = new AbortController();
+      const run = await recordLaunch(
+        folder,
+        tag,
+        stops
+          ? { signal: stop.signal, onStatus: (text) => text.startsWith("Showing") && stop.abort() }
+          : { seconds: 1 },
+      );
+      expect((await calls()).some((call) => call.includes(SETTINGS_APP))).toBe(false);
+      expect(run.notes).toEqual([]);
     }
   });
 
