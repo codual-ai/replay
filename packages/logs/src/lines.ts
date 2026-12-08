@@ -11,6 +11,8 @@ export interface LogLine {
 }
 
 const MAX_TEXT_LENGTH = 1000;
+/** Ends a line Replay cut at MAX_TEXT_LENGTH. */
+export const CUT_MARK = "…";
 // Escape sequences and other control characters would move the cursor or recolor the terminal.
 const CONTROL_CHARACTERS = /[^\P{Cc}\t\n]/gu;
 
@@ -20,7 +22,7 @@ export const withoutControlCharacters = (text: string) => text.replace(CONTROL_C
 /** The text as Replay keeps it: no control characters, and at most MAX_TEXT_LENGTH characters. */
 export function cleanText(text: string): string {
   const clean = withoutControlCharacters(text);
-  return clean.length > MAX_TEXT_LENGTH ? `${clean.slice(0, MAX_TEXT_LENGTH)}…` : clean;
+  return clean.length > MAX_TEXT_LENGTH ? `${clean.slice(0, MAX_TEXT_LENGTH)}${CUT_MARK}` : clean;
 }
 
 /** Both streams as one, oldest first; lines logged at the same moment keep the order they were read in. */

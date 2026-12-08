@@ -6,7 +6,7 @@ import { MAX_BODY_BYTES } from "../network/redact-entry.js";
 import type { RequestEvents } from "./analytics-settings.js";
 
 /** The JSON text a request's events are in, or why it couldn't be found. */
-export type Payload = { kind: "json"; text: string } | { kind: "unreadable"; reason: string };
+type Payload = { kind: "json"; text: string } | { kind: "unreadable"; reason: string };
 
 const JSON_START = /^\s*[[{]/;
 
@@ -14,31 +14,34 @@ const JSON_START = /^\s*[[{]/;
  * The JSON text the events are in: the address parameter `queryField` names, the form field `formField` names when
  * the body is a form, or else the body. A parameter or field may hold the JSON as base64.
  */
-export function payloadOf({ url, request }: NetworkEntry, kind: RequestEvents, kindOf: KindOf): Payload {
-  const field = kind.queryField ?? kind.formField;
-  if (field !== undefined && kindOf(field) === "personal")
-    return unreadable(
-      `its ${field} ${kind.queryField === undefined ? "field" : "parameter"} is hidden as personal data.`,
-    );
-  if (kind.queryField !== undefined) {
-    const value = queryValue(url, kind.queryField);
-    if (value === undefined) return unreadable(`its address has no ${kind.queryField} parameter.`);
-    return jsonIn(value, `its ${kind.queryField} parameter`);
+export function payloadOf(
+  { url, request }: NetworkEntry,
+  { formField, queryField }: RequestEvents,
+  kindOf: KindOf,
+): Payload {
+  if (queryField !== undefined) {
+    if (kindOf(queryField) === "personal")
+      return unreadable(`its ${queryField} parameter is hidden as personal data.`);
+    const value = queryValue(url, queryField);
+    if (value === undefined) return unreadable(`its address has no ${queryField} parameter.`);
+    return jsonIn(value, `its ${queryField} parameter`);
   }
+  if (formField !== undefined && kindOf(formField) === "personal")
+    return unreadable(`its ${formField} field is hidden as personal data.`);
   const { body } = request;
   if (body === undefined) return unreadable("it has no body.");
   if (body.kind === "binary") return unreadable("its body isn't text.");
   if (body.truncated) return unreadable(`its body was cut at ${MAX_BODY_BYTES / 1024} KB.`);
   if (JSON_START.test(body.text)) return { kind: "json", text: body.text };
-  if (kind.formField === undefined)
+  if (formField === undefined)
     return unreadable(
       isForm(body.text)
         ? "its body is a form; name the field holding the events with formField."
         : "its body isn't JSON.",
     );
-  const value = new URLSearchParams(body.text).get(kind.formField);
-  if (value === null) return unreadable(`its body has no ${kind.formField} field.`);
-  return jsonIn(value, `its ${kind.formField} field`);
+  const value = new URLSearchParams(body.text).get(formField);
+  if (value === null) return unreadable(`its body has no ${formField} field.`);
+  return jsonIn(value, `its ${formField} field`);
 }
 
 const unreadable = (reason: string): Payload => ({ kind: "unreadable", reason });

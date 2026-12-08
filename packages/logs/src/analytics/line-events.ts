@@ -1,6 +1,6 @@
 import { redacted } from "../crash/redacted.js";
 import { parseJson } from "../json.js";
-import type { LogLine } from "../lines.js";
+import { CUT_MARK, type LogLine } from "../lines.js";
 import { hideInJson } from "../network/hide-in-json.js";
 import type { KindOf } from "../network/personal-names.js";
 import { hidePersonalText } from "../network/personal-text.js";
@@ -13,24 +13,23 @@ type LineEvent =
   | { kind: "event"; event: Pick<AnalyticsEvent, "name" | "properties"> }
   | { kind: "unreadable"; reason: string };
 
-/** A saved line is cut at this mark; JSON cut short can't be read. */
-const CUT_MARK = "…";
 const NAME_THEN_REST = /^(\S+)\s*(.*)$/s;
+const CUT_SHORT = "it was cut short.";
 
 /**
- * Reads events from the run's saved log lines that `kinds` describe, each by the first kind whose marker it holds.
+ * Reads events from the run's saved log lines that `lineKinds` describe, each by the first whose marker it holds.
  * Personal data in the JSON is hidden, as `kindOf` says, before it is read. A line shows the app called its tracking
  * code, not that the event was sent.
  */
-export function lineEvents(kinds: readonly LineEvents[], kindOf: KindOf): EventSource {
+export function lineEvents(lineKinds: readonly LineEvents[], kindOf: KindOf): EventSource {
   return {
     read: ({ lines }) => {
       const events: AnalyticsEvent[] = [];
       const notes: string[] = [];
       lines.forEach((line, index) => {
-        const kind = kinds.find(({ marker }) => line.text.includes(marker));
-        if (kind === undefined) return;
-        const read = lineEvent(line, kind, kindOf);
+        const lineKind = lineKinds.find(({ marker }) => line.text.includes(marker));
+        if (lineKind === undefined) return;
+        const read = lineEvent(line, lineKind, kindOf);
         const number = index + 1;
         if (read.kind === "unreadable") notes.push(`Line ${number}'s event couldn't be read: ${read.reason}`);
         else events.push({ ...read.event, sentAt: line.time, from: { kind: "line", line: number } });
@@ -40,27 +39,37 @@ export function lineEvents(kinds: readonly LineEvents[], kindOf: KindOf): EventS
   };
 }
 
-function lineEvent({ text }: LogLine, kind: LineEvents, kindOf: KindOf): LineEvent {
+function lineEvent({ text }: LogLine, lineKind: LineEvents, kindOf: KindOf): LineEvent {
   // Saved lines keep home folders, which `redacted` turns into `~`.
-  const rest = redacted(text.slice(text.indexOf(kind.marker) + kind.marker.length).trim());
-  const isCut = rest.endsWith(CUT_MARK);
-  if (kind.format === "name-json") {
-    const [, name = "", json = ""] = NAME_THEN_REST.exec(rest) ?? [];
-    if (name === "") return unreadable(`it has no event name after "${kind.marker}".`);
-    if (json === "") return { kind: "event", event: { name: hidePersonalText(name), properties: {} } };
-    const properties = parseJson(hideInJson(json, kindOf));
-    if (!isObject(properties))
-      return unreadable(isCut ? "it was cut short." : "its properties aren't a JSON object.");
-    return { kind: "event", event: { name: hidePersonalText(name), properties } };
-  }
-  const item = parseJson(hideInJson(rest, kindOf));
+  const afterMarker = redacted(text.slice(text.indexOf(lineKind.marker) + lineKind.marker.length).trim());
+  return lineKind.format === "name-json"
+    ? nameThenJsonEvent(afterMarker, lineKind.marker, kindOf)
+    : jsonEvent(afterMarker, lineKind, kindOf);
+}
+
+/** `fold_completed {"steps": 32}`: the name, then its properties as a JSON object, if any. */
+function nameThenJsonEvent(text: string, marker: string, kindOf: KindOf): LineEvent {
+  const [, name = "", json = ""] = NAME_THEN_REST.exec(text) ?? [];
+  if (name === "") return unreadable(`it has no event name after "${marker}".`);
+  const shownName = hidePersonalText(name);
+  if (json === "") return { kind: "event", event: { name: shownName, properties: {} } };
+  const properties = parseJson(hideInJson(json, kindOf));
+  if (!isObject(properties))
+    return unreadable(isCut(text) ? CUT_SHORT : "its properties aren't a JSON object.");
+  return { kind: "event", event: { name: shownName, properties } };
+}
+
+/** `{"event": "fold_completed", "properties": {…}}`: the name and properties at the paths given. */
+function jsonEvent(text: string, fields: Extract<LineEvents, { format: "json" }>, kindOf: KindOf): LineEvent {
+  const item = parseJson(hideInJson(text, kindOf));
   if (item === undefined)
-    return unreadable(isCut ? "it was cut short." : `what follows ${kind.marker} isn't JSON.`);
-  const event = eventOf(item, kind);
-  if (event === undefined) return unreadable(`it has no event name at ${namePaths(kind).join(", ")}.`);
+    return unreadable(isCut(text) ? CUT_SHORT : `what follows ${fields.marker} isn't JSON.`);
+  const event = eventOf(item, fields);
+  if (event === undefined) return unreadable(`it has no event name at ${namePaths(fields).join(", ")}.`);
   if (event.properties === undefined)
-    return unreadable(`it has no object at ${kind.properties}, so no properties.`);
+    return unreadable(`it has no object at ${fields.properties}, so no properties.`);
   return { kind: "event", event: { name: event.name, properties: event.properties } };
 }
 
+const isCut = (text: string) => text.endsWith(CUT_MARK);
 const unreadable = (reason: string): LineEvent => ({ kind: "unreadable", reason });

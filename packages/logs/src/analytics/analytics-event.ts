@@ -29,13 +29,16 @@ export const originText = (from: EventOrigin) =>
 
 /** `request #5`, `requests #5, #6`, `lines 2, 3`, or `from #5, line 2` when both kinds are there. */
 export function originsText(origins: readonly EventOrigin[]): string {
-  const texts = [...new Set(origins.map(originText))];
   const kinds = new Set(origins.map(({ kind }) => kind));
-  const plural = texts.length === 1 ? "" : "s";
-  if (kinds.size > 1) return `from ${texts.join(", ")}`;
-  if (kinds.has("line")) return `line${plural} ${texts.map((text) => text.slice("line ".length)).join(", ")}`;
-  return `request${plural} ${texts.join(", ")}`;
+  if (kinds.size > 1) return `from ${unique(origins.map(originText)).join(", ")}`;
+  const numbers = unique(
+    origins.map((from) => (from.kind === "request" ? `#${from.request}` : String(from.line))),
+  );
+  const word = kinds.has("line") ? "line" : "request";
+  return `${word}${numbers.length === 1 ? "" : "s"} ${numbers.join(", ")}`;
 }
+
+const unique = (texts: readonly string[]) => [...new Set(texts)];
 
 /** The events a source read, oldest first, and one sentence for each thing it couldn't read. */
 export interface EventReading {

@@ -33,11 +33,20 @@ export type ProjectSettings = z.infer<typeof settingsSchema>;
 
 /** The project's settings; none when there is no `replay.json`. Fails, naming each bad field, when it isn't valid. */
 export async function readSettings(folder: string): Promise<ProjectSettings> {
-  const text = await readFile(path.join(folder, SETTINGS_FILE), "utf8").catch((error: unknown) => {
+  const text = await readSettingsText(folder);
+  return text === undefined ? {} : settingsFromText(text);
+}
+
+/** The text of `replay.json`; undefined when there is none. */
+export async function readSettingsText(folder: string): Promise<string | undefined> {
+  return readFile(path.join(folder, SETTINGS_FILE), "utf8").catch((error: unknown) => {
     if (hasCode(error, "ENOENT")) return undefined;
     throw error;
   });
-  if (text === undefined) return {};
+}
+
+/** The settings `replay.json`'s text holds. Fails, naming each bad field, when it isn't valid. */
+export function settingsFromText(text: string): ProjectSettings {
   if (Buffer.byteLength(text) > MAX_FILE_BYTES)
     throw new Error(`${SETTINGS_FILE} is too big for a settings file.`);
   const parsed = settingsSchema.safeParse(parseJson(text));

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { hasCode } from "../has-code.js";
 import { parseJson } from "../json.js";
 import { HIDDEN_MARK } from "../network/personal-text.js";
-import { describeIssues } from "../settings/project-settings.js";
+import { describeIssues, SETTINGS_FILE } from "../settings/project-settings.js";
 import { type AnalyticsEvent, originsText, originText } from "./analytics-event.js";
 import { fieldPath } from "./analytics-settings.js";
 import { valueAt } from "./field-path.js";
@@ -86,25 +86,39 @@ const MAYBE_MISSING = " Some events may be missing (see the notes above), so thi
 function checkOne({ events, notes }: RunEvents, check: EventCheck): CheckResult {
   const expected: Expected = Object.entries(check.properties ?? {});
   const named = events.filter((event) => event.name === check.event);
-  const matching = new Set(
-    named.filter((event) => expected.every(([path, value]) => valueAt(event.properties, path) === value)),
-  );
-  const rest = named.filter((event) => !matching.has(event));
+  const matching = new Set(named.filter((event) => hasValues(event, expected)));
+  const mismatched = named.filter((event) => !matching.has(event));
   // An event whose value for the check is hidden may or may not match.
-  const unknown = rest.filter((event) =>
-    expected.some(([path, value]) => isHidden(valueAt(event.properties, path), value)),
-  ).length;
+  const unknown = mismatched.filter((event) => hasHiddenValue(event, expected)).length;
   const { count } = check;
-  const isSure = isCountMet(count, matching.size) && isCountMet(count, matching.size + unknown);
-  const isPossible = Array.from({ length: unknown + 1 }, (_, extra) => matching.size + extra).some((seen) =>
-    isCountMet(count, seen),
-  );
-  const outcome = !isPossible ? "failed" : isSure && notes.length === 0 ? "passed" : "unsure";
+  const [fewest, most] = [matching.size, matching.size + unknown];
+  const isSure = isCountMet(count, fewest) && isCountMet(count, most);
+  const isPossible = isCountPossible(count, fewest, most);
+  const isIncomplete = notes.length > 0;
+  const outcome = outcomeOf({ isSure, isPossible, isIncomplete });
   const expectation = outcome === "passed" ? "" : `, expected ${countText(count)}`;
   const seen = `${check.event} fired ${times(matching.size)}${withValues(expected)}${expectation}`;
-  const detail = outcome === "passed" ? "" : others(rest, expected);
-  const missing = isPossible && isSure && notes.length > 0 ? MAYBE_MISSING : "";
-  return { check, outcome, sentence: `${seen}${requestList([...matching])}.${detail}${missing}` };
+  const detail = outcome === "passed" ? "" : mismatchText(mismatched, expected);
+  const missing = isSure && isIncomplete ? MAYBE_MISSING : "";
+  return { check, outcome, sentence: `${seen}${originList([...matching])}.${detail}${missing}` };
+}
+
+const hasValues = (event: AnalyticsEvent, expected: Expected) =>
+  expected.every(([path, value]) => valueAt(event.properties, path) === value);
+
+function outcomeOf(facts: {
+  isSure: boolean;
+  isPossible: boolean;
+  isIncomplete: boolean;
+}): CheckResult["outcome"] {
+  if (!facts.isPossible) return "failed";
+  return facts.isSure && !facts.isIncomplete ? "passed" : "unsure";
+}
+
+/** Whether some number of matching events from `fewest` to `most` meets the count. */
+function isCountPossible(count: EventCheck["count"], fewest: number, most: number): boolean {
+  if (count === "never") return fewest === 0;
+  return "exactly" in count ? fewest <= count.exactly && count.exactly <= most : most >= count.atLeast;
 }
 
 function isCountMet(count: EventCheck["count"], seen: number): boolean {
@@ -124,27 +138,35 @@ const withValues = (expected: Expected) =>
     ? ""
     : ` with ${expected.map(([path, value]) => `${path}=${JSON.stringify(value)}`).join(", ")}`;
 
-const requestList = (events: readonly AnalyticsEvent[]) =>
+const originList = (events: readonly AnalyticsEvent[]) =>
   events.length === 0 ? "" : ` (${originsText(events.map(({ from }) => from))})`;
 
 /** The same event fired with other values: which, and whether a value was hidden, so it couldn't be compared. */
-function others(rest: readonly AnalyticsEvent[], expected: Expected): string {
-  if (rest.length === 0) return "";
-  const shown = rest.slice(0, MAX_OTHERS_SHOWN).map((event) => {
+function mismatchText(mismatched: readonly AnalyticsEvent[], expected: Expected): string {
+  if (mismatched.length === 0) return "";
+  const shown = mismatched.slice(0, MAX_OTHERS_SHOWN).map((event) => {
     const values = expected
       .filter(([path, value]) => valueAt(event.properties, path) !== value)
       .map(([path]) => valueText(path, valueAt(event.properties, path)));
     return `${values.join(", ")} (${originText(event.from)})`;
   });
-  const more = rest.length > shown.length ? `, and ${rest.length - shown.length} more` : "";
-  const hidden = expected.filter(([path, value]) =>
-    rest.some((event) => isHidden(valueAt(event.properties, path), value)),
-  );
-  const hiddenText =
-    hidden.length === 0
-      ? ""
-      : ` ${hidden.map(([path]) => path).join(", ")} ${hidden.length === 1 ? "is" : "are"} hidden as personal data, so ${hidden.length === 1 ? "it" : "they"} can't be compared; check another property, or the hiding rules in replay.json.`;
-  return ` It fired ${times(rest.length)} with other values: ${shown.join("; ")}${more}.${hiddenText}`;
+  const more = mismatched.length > shown.length ? `, and ${mismatched.length - shown.length} more` : "";
+  return ` It fired ${times(mismatched.length)} with other values: ${shown.join("; ")}${more}.${hiddenNote(hiddenPaths(mismatched, expected))}`;
+}
+
+const hasHiddenValue = (event: AnalyticsEvent, expected: Expected) =>
+  expected.some(([path, value]) => isHidden(valueAt(event.properties, path), value));
+
+/** The expected paths whose value is hidden in any of the events. */
+const hiddenPaths = (events: readonly AnalyticsEvent[], expected: Expected) =>
+  expected
+    .filter(([path, value]) => events.some((event) => isHidden(valueAt(event.properties, path), value)))
+    .map(([path]) => path);
+
+function hiddenNote(paths: readonly string[]): string {
+  if (paths.length === 0) return "";
+  const [verb, pronoun] = paths.length === 1 ? ["is", "it"] : ["are", "they"];
+  return ` ${paths.join(", ")} ${verb} hidden as personal data, so ${pronoun} can't be compared; check another property, or the hiding rules in ${SETTINGS_FILE}.`;
 }
 
 const isHidden = (seen: unknown, expected: unknown) =>

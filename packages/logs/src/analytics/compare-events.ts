@@ -1,7 +1,5 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
 import { parseJson } from "../json.js";
-import { readSettings, SETTINGS_FILE } from "../settings/project-settings.js";
+import { readSettingsText, settingsFromText } from "../settings/project-settings.js";
 import { isObject } from "./field-path.js";
 import { type RunEvents, readEvents } from "./read-events.js";
 
@@ -35,9 +33,9 @@ export async function compareEvents(
   const [before, after] = await Promise.all([readEvents(folder, beforeId), readEvents(folder, afterId)]);
   const counts = new Map<string, EventCount>();
   const countOf = (name: string) => {
-    const found = counts.get(name) ?? { name, before: 0, after: 0 };
-    counts.set(name, found);
-    return found;
+    const count = counts.get(name) ?? { name, before: 0, after: 0 };
+    counts.set(name, count);
+    return count;
   };
   for (const { name } of before.events) countOf(name).before++;
   for (const { name } of after.events) countOf(name).after++;
@@ -49,14 +47,12 @@ export async function compareEvents(
  * section, so a comparison of a project without one stays as it was.
  */
 async function analyticsSettings(folder: string) {
-  try {
-    return (await readSettings(folder)).analytics;
-  } catch (error) {
-    const text = await readFile(path.join(folder, SETTINGS_FILE), "utf8").catch(() => undefined);
-    const json = text === undefined ? undefined : parseJson(text);
-    if (isObject(json) && Object.hasOwn(json, "analytics")) throw error;
-    return undefined;
-  }
+  // A `replay.json` that can't be read leaves the comparison as it was, as for a project without the section.
+  const text = await readSettingsText(folder).catch(() => undefined);
+  if (text === undefined) return undefined;
+  const json = parseJson(text);
+  if (!isObject(json) || !Object.hasOwn(json, "analytics")) return undefined;
+  return settingsFromText(text).analytics;
 }
 
 function runNotes({ id, notes }: RunEvents): string[] {

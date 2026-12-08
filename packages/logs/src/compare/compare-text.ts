@@ -1,5 +1,5 @@
 import type { EventComparison, EventCount } from "../analytics/compare-events.js";
-import { oneLine as eventOneLine } from "../analytics/events-text.js";
+import { withEscapedBreaks } from "../analytics/events-text.js";
 import { withoutControlCharacters } from "../lines.js";
 import type { RunHeader } from "../runs.js";
 import { MOMENT_TEXT, type Moment } from "../screenshots/run-screenshots.js";
@@ -79,7 +79,7 @@ const eventsSummary = (groups: EventGroups) =>
 const times = (count: number) => `×${count}`;
 
 /** An event's name as the app sent it, safe for the terminal and on one line. */
-const shownName = ({ name }: EventCount) => withoutControlCharacters(eventOneLine(name));
+const shownName = ({ name }: EventCount) => withoutControlCharacters(withEscapedBreaks(name));
 
 const unchangedEvents = (count: number) =>
   count === 0 ? [] : ["", `${count} ${count === 1 ? "event" : "events"} unchanged; --all lists them.`];

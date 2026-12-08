@@ -15,11 +15,14 @@ export function valueAt(value: unknown, path: string): unknown {
 export const withoutPaths = (object: Record<string, unknown>, paths: readonly string[]) =>
   paths.reduce((rest, path) => withoutPath(rest, path.split(".")), object);
 
-function withoutPath(object: Record<string, unknown>, [key, ...more]: string[]): Record<string, unknown> {
+function withoutPath(
+  object: Record<string, unknown>,
+  [key, ...deeperKeys]: string[],
+): Record<string, unknown> {
   if (key === undefined || !Object.hasOwn(object, key)) return object;
-  const { [key]: inner, ...rest } = object;
-  if (more.length === 0) return rest;
-  if (!isObject(inner)) return object;
-  const left = withoutPath(inner, more);
-  return Object.keys(left).length === 0 ? rest : { ...rest, [key]: left };
+  const { [key]: child, ...otherFields } = object;
+  if (deeperKeys.length === 0) return otherFields;
+  if (!isObject(child)) return object;
+  const childLeft = withoutPath(child, deeperKeys);
+  return Object.keys(childLeft).length === 0 ? otherFields : { ...otherFields, [key]: childLeft };
 }
