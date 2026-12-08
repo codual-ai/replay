@@ -6,7 +6,8 @@ const encodingSchema = z.enum(["gzip", "deflate"]);
 
 /**
  * A request's or response's body: its text, cut to a cap, or only its size when it isn't text. A compressed body is
- * decoded: `bytes` is its size as sent, and `note` says when it couldn't be decoded.
+ * decoded: `bytes` is its size as sent. `note` says when it couldn't be decoded, or when a value cut short was
+ * hidden whole.
  */
 const bodySchema = z.discriminatedUnion("kind", [
   z.object({
@@ -15,6 +16,7 @@ const bodySchema = z.discriminatedUnion("kind", [
     bytes: byteCount,
     truncated: z.boolean(),
     encoding: encodingSchema.optional(),
+    note: z.string().optional(),
   }),
   z.object({
     kind: z.literal("binary"),

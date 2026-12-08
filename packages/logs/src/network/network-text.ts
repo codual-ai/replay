@@ -80,5 +80,6 @@ function bodyLines(side: string, body: Body | undefined): string[] {
   if (body.kind === "binary")
     return [`${side} body: ${sent}, not text${body.note === undefined ? "" : `. ${body.note}`}`];
   const cut = body.truncated ? ", cut at 64 KB" : "";
-  return [`${side} body (${sent}${cut}):`, body.text];
+  const note = body.note === undefined ? "" : ` ${body.note}`;
+  return [`${side} body (${sent}${cut}):${note}`, body.text];
 }

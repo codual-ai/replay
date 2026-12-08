@@ -69,7 +69,7 @@ const EXPECTED = [
   {
     name: "fold_completed",
     properties: {
-      token: "0f3c9a7e21b84d6c",
+      token: "[secret]",
       time: 1_796_473_441_812,
       distinct_id: "[hidden]",
       $os: "iOS",

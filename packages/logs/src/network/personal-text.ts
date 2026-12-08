@@ -1,6 +1,7 @@
 import { isIPv4, isIPv6 } from "node:net";
 
 export const HIDDEN_MARK = "[hidden]";
+export const SECRET_MARK = "[secret]";
 
 /** `name@example.com`, with its `@` plain or written `%40`; each part is bounded, so long text reads fast. */
 const EMAIL = /(?<![\w.%+-])[\w.%+-]{1,64}(?:@|%40)[a-z\d-]{1,63}(?:\.[a-z\d-]{1,63}){0,8}\.[a-z]{2,24}/gi;

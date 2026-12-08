@@ -130,13 +130,17 @@ A launched run also saves the app's HTTP(S) requests as `.replay/runs/<n>/networ
 request, with its method, address, status, headers, bodies (each cut to 64 KB, with a `truncated` flag) and
 timing, or the error when it failed. Only the app Replay launches is recorded, and only while Replay runs it.
 
-Before anything is saved, the values of `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization` and any
-header naming a token, key or secret become `[secret]`, and the rest goes through `redacted`. Pass the values to
-hide everywhere else, such as a token sent in a body, as `secrets` to `recordLaunch`. Personal data becomes
-`[hidden]`: email addresses, phone numbers and IP addresses wherever they appear, and the values of fields,
-parameters and headers named for it, such as `email`, `userId`, `device_id`, `first_name` or `ip`. A name counts
-by its last word part, alone or with the one before, so `user_agent` and a plain `name` stay, and the values of
-ids and versions, such as `request_id`, are left as they are.
+Before anything is saved, the values of headers, body fields and address parameters named for a secret become
+`[secret]`: `Authorization`, `Cookie`, `Set-Cookie`, `Proxy-Authorization`, any name with a part such as
+`password`, `secret` or `credentials`, and any whose last part is `token`, `key` or `signature`, such as
+`access_token`, `api_key` or `X-Api-Key` (but not `token_count` or `keyboard`). The rest goes through `redacted`.
+Pass the values to hide everywhere else as `secrets` to `recordLaunch`. Personal data becomes `[hidden]`: email
+addresses, phone numbers and IP addresses wherever they appear, keys included, and the values of fields,
+parameters and headers named for it, such as `email`, `userId`, `$device_id`, `anonymousId`, `first_name` or
+`ip`. A name counts by its last word part, alone or with the one before, after any leading `$`, so `user_agent`
+and a plain `name` stay, and the values of ids and versions, such as `request_id`, are left as they are. When a
+form is cut at 64 KB and its last value, such as an analytics batch, can't be read to its end, that value is
+hidden whole, and the body's `note` says so.
 
 What's covered:
 

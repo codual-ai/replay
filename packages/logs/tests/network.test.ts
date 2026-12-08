@@ -101,10 +101,10 @@ describe("redacting a request", () => {
     const entry = postEntry({
       request: {
         headers: {},
-        body: { kind: "text", text: '{"token":"sk_live_TE', bytes: 70_000, truncated: true },
+        body: { kind: "text", text: '{"note":"sk_live_TE', bytes: 70_000, truncated: true },
       },
     });
-    expect(redactEntry(entry, ["TELEMETRY", TOKEN]).request.body).toMatchObject({ text: '{"token":"' });
+    expect(redactEntry(entry, ["TELEMETRY", TOKEN]).request.body).toMatchObject({ text: '{"note":"' });
   });
 
   it("keeps a body the app already cut marked as cut", () => {

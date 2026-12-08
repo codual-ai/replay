@@ -51,6 +51,12 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Fixed
 
+- Network logs no longer save passwords and tokens: values of fields and parameters named for a secret
+  (`password`, `client_secret`, `access_token`, `api_key` and the like) become `[secret]` in bodies, forms and
+  addresses, by the same rule as headers.
+- Network logs hide personal data that slipped through: names with a leading `$` (`$device_id`), anonymous ids,
+  email addresses used as JSON keys, and a form value cut at 64 KB before it could be read, which is now hidden
+  whole with a note.
 - Network logs and analytics events also hide install and app-instance ids; session ids stay visible.
 - Saved network logs no longer keep personal data in plain text: email addresses, phone numbers, IP addresses
   and the values of fields named for personal data (such as `email`, `userId` or `device_id`) become `[hidden]`.
