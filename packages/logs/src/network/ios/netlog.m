@@ -2,7 +2,8 @@
 // request still goes through the app's own session, settings, delegate and certificate checks. It sees the app's
 // data and upload tasks, whichever API made them, and appends one JSON line per finished request to the file
 // $CODUAL_REPLAY_NETLOG names. WebSocket and download tasks are left alone. Replay redacts every line again when it
-// saves the run.
+// saves the run. It also keeps $CODUAL_REPLAY_NETLOG_ACTIVITY up to date: how many of those requests are under way, so
+// Replay can wait for the app to finish sending before it quits it.
 //
 // The places it watches are the simulator's own task methods, which aren't public: when a new iOS renames them,
 // nothing is hooked and the app runs as it is, with no requests recorded.
@@ -14,7 +15,11 @@ static const NSUInteger MaxBodyBytes = 64 * 1024;
 static const NSUInteger MaxEntries = 2001;
 static NSUInteger entryCount;
 static NSString *logPath;
+static NSString *activityPath;
+static NSInteger inFlight;
 static dispatch_queue_t writeQueue;
+// Its own queue, so a request finishing never waits on the request log for a count being written.
+static dispatch_queue_t activityQueue;
 static char WatchKey;
 
 /** What one task has sent and received so far. */
@@ -25,6 +30,7 @@ static char WatchKey;
 @property NSMutableData *received;
 @property NSUInteger receivedBytes;
 @property BOOL isRecorded;
+@property BOOL isInFlight;
 @end
 
 @implementation CodualReplayNetlogWatch
@@ -99,6 +105,22 @@ static void appendLine(NSDictionary *entry) {
   });
 }
 
+// Replaced whole, never appended to, so Replay never reads a count that is half written.
+static void writeActivity(void) {
+  NSString *json = [NSString stringWithFormat:@"{\"inFlight\":%ld,\"changedAt\":%.0f}", (long)inFlight,
+                                              floor(NSDate.date.timeIntervalSince1970 * 1000)];
+  [[json dataUsingEncoding:NSUTF8StringEncoding] writeToFile:activityPath atomically:YES];
+}
+
+/** Adds `change` (1 or -1) to the requests under way, without the app's queues waiting for it. */
+static void changeInFlight(NSInteger change) {
+  if (activityPath == nil) return;
+  dispatch_async(activityQueue, ^{
+    inFlight += change;
+    writeActivity();
+  });
+}
+
 // A body sent as a stream isn't read, since the stream is the app's and can be read only once.
 static void record(NSURLSessionTask *task, CodualReplayNetlogWatch *watch, NSError *error) {
   NSURLRequest *sent = task.originalRequest;
@@ -161,7 +183,10 @@ static void watchTasks(Class taskClass) {
   watchMethod(taskClass, NSSelectorFromString(@"_onqueue_resume"), @"v@:", ^id(IMP original) {
     return ^(NSURLSessionTask *task) {
       safely(^{
-        if (isWatched(task) && watchOf(task).startedAt == nil) watchOf(task).startedAt = [NSDate date];
+        if (!isWatched(task) || watchOf(task).startedAt != nil) return;
+        watchOf(task).startedAt = [NSDate date];
+        watchOf(task).isInFlight = YES;
+        changeInFlight(1);
       });
       ((void (*)(id, SEL))original)(task, NSSelectorFromString(@"_onqueue_resume"));
     };
@@ -189,6 +214,9 @@ static void watchTasks(Class taskClass) {
         if (!isWatched(task) || watchOf(task).isRecorded) return;
         CodualReplayNetlogWatch *watch = watchOf(task);
         watch.isRecorded = YES;
+        // Counted first, so a request that fails to be recorded still ends.
+        if (watch.isInFlight) changeInFlight(-1);
+        watch.isInFlight = NO;
         record(task, watch, error);
         watch.received = nil;
         watch.uploaded = nil;
@@ -243,12 +271,16 @@ __attribute__((constructor)) static void startNetlog(void) {
   const char *path = getenv("CODUAL_REPLAY_NETLOG");
   if (path == NULL) return;
   logPath = [NSString stringWithUTF8String:path];
+  const char *activity = getenv("CODUAL_REPLAY_NETLOG_ACTIVITY");
+  if (activity != NULL) activityPath = [NSString stringWithUTF8String:activity];
   writeQueue = dispatch_queue_create("ai.codual.replay.netlog", DISPATCH_QUEUE_SERIAL);
+  activityQueue = dispatch_queue_create("ai.codual.replay.netlog.activity", DISPATCH_QUEUE_SERIAL);
   Class taskClass = objc_getClass("__NSCFLocalDataTask");
   Class sessionClass = objc_getClass("__NSURLSessionLocal");
   BOOL canWatch = taskClass != nil && sessionClass != nil && canWatchTasks(taskClass);
   writeLine([canWatch ? @"{\"netlog\":\"watching\"}" : @"{\"netlog\":\"unsupported\"}" dataUsingEncoding:NSUTF8StringEncoding]);
   if (!canWatch) return;
+  if (activityPath != nil) writeActivity();
   watchTasks(taskClass);
   watchUploads(sessionClass);
 }

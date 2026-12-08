@@ -1,10 +1,12 @@
 import { execFile } from "node:child_process";
 import { copyFile, mkdir } from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { connect } from "node:tls";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
 import { startSimulatorNetworkCapture } from "../src/network/ios/simulator-network-capture.js";
+import type { NetworkActivity, NetworkCapture } from "../src/network/network-capture.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
 // Builds a small app, runs it on a booted simulator of yours without and then with Replay's network library, and
@@ -15,20 +17,27 @@ const BUNDLE_ID = "ai.codual.netcheck";
 const FIXTURE = path.join(import.meta.dirname, "fixtures", "network-app");
 const TOOL_TIMEOUT_MS = 120_000;
 const FIVE_MINUTES_MS = 300_000;
+const ACTIVITY_POLL_MS = 100;
 const run = promisify(execFile);
 
 describe.skipIf(UDID === undefined)("the network library in a real app", () => {
   it(
-    "records the app's requests, secret headers hidden, without changing what the app sees",
+    "records the app's requests, secret headers hidden, and which are under way, without changing what the app sees",
     async () => {
       const udid = UDID ?? "";
       await installApp(udid);
       const environment = { PINNED_SUBJECT: await serverName("httpbin.org") };
       const without = await launchApp(udid, environment);
-      const capture = await startSimulatorNetworkCapture();
-      const watched = await launchApp(udid, { ...environment, ...capture.environment });
-      const reading = await capture.stop();
+      const { lines: watched, activity, reading } = await launchCaptured(udid, environment);
       const entries = reading.kind === "recorded" ? reading.entries : [];
+
+      // The app's two overlapping requests show as 2 under way, then 1 once the shorter one ends.
+      const overlap = activity.findIndex(
+        (seen, index) => seen.inFlight === 2 && activity[index + 1]?.inFlight === 1,
+      );
+      expect(overlap).toBeGreaterThanOrEqual(0);
+      expect(activity[overlap + 1]?.changedAt).toBeGreaterThan(activity[overlap]?.changedAt ?? Infinity);
+      expect(activity.at(-1)?.inFlight).toBe(0);
 
       expect(watched).toEqual(without);
       expect(without).toContain("PINNED OTHER NSURLErrorDomain -999");
@@ -54,6 +63,58 @@ describe.skipIf(UDID === undefined)("the network library in a real app", () => {
     FIVE_MINUTES_MS,
   );
 });
+
+type Watched = Extract<NetworkActivity, { kind: "watched" }>;
+
+/**
+ * One launch with Replay's network library: the app's lines, what was recorded, and each change in its requests under
+ * way that was seen while it ran and after it quit. The capture is stopped however the launch ends.
+ */
+async function launchCaptured(udid: string, environment: Record<string, string>) {
+  const capture = await startSimulatorNetworkCapture();
+  const watching = watchActivity(capture);
+  try {
+    const lines = await launchApp(udid, { ...environment, ...capture.environment });
+    const activity = await watching.stop();
+    return { lines, activity, reading: await capture.stop() };
+  } catch (error) {
+    await watching.stop().catch(() => undefined);
+    await capture.stop().catch(() => undefined);
+    throw error;
+  }
+}
+
+/** Reads the capture's activity every ACTIVITY_POLL_MS until stopped, keeping each change once, oldest first. */
+function watchActivity(capture: NetworkCapture) {
+  let isWatching = true;
+  const seen: Watched[] = [];
+  const keep = (activity: NetworkActivity) => {
+    const last = seen.at(-1);
+    if (activity.kind !== "watched") return;
+    if (last?.inFlight === activity.inFlight && last.changedAt === activity.changedAt) return;
+    seen.push(activity);
+  };
+  const poll = async () => {
+    while (isWatching) {
+      keep(await capture.readActivity());
+      await delay(ACTIVITY_POLL_MS);
+    }
+    keep(await capture.readActivity());
+  };
+  // Settled at once, so a failed read waits for `stop` instead of going unhandled during the launch.
+  const watching = poll().then(
+    () => ({ kind: "done" as const }),
+    (error: unknown) => ({ kind: "failed" as const, error }),
+  );
+  return {
+    stop: async () => {
+      isWatching = false;
+      const ended = await watching;
+      if (ended.kind === "failed") throw ended.error;
+      return seen;
+    },
+  };
+}
 
 async function installApp(udid: string): Promise<void> {
   const app = path.join(await tempFolder(), "NetApp.app");

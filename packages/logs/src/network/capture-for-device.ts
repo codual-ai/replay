@@ -12,7 +12,11 @@ type NetworkDevice = keyof typeof CAPTURES;
 /** A capture that records nothing, and says why in the run's notes. */
 const turnedOff =
   (reason: string): StartNetworkCapture =>
-  async () => ({ environment: {}, stop: async () => ({ kind: "unavailable", reason }) });
+  async () => ({
+    environment: {},
+    readActivity: async () => ({ kind: "unseen" }),
+    stop: async () => ({ kind: "unavailable", reason }),
+  });
 
 /**
  * How to record a run's requests on the device: not at all when this run (`--no-network`) or the project

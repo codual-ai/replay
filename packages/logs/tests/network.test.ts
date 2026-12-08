@@ -1,9 +1,11 @@
 import { readFile, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { networkCaptureFor } from "../src/network/capture-for-device.js";
 import type { NetworkCapture, StartNetworkCapture } from "../src/network/network-capture.js";
 import type { NetworkEntry } from "../src/network/network-entry.js";
 import { saveNetwork } from "../src/network/network-file.js";
+import { isNetworkQuiet } from "../src/network/network-quiet.js";
 import { recordNetwork } from "../src/network/network-recording.js";
 import { MAX_BODY_BYTES, redactEntry } from "../src/network/redact-entry.js";
 import { tempFolder } from "./helpers/fake-tools.js";
@@ -44,6 +46,7 @@ function fakeCapture(entries: NetworkEntry[], notes: string[] = []) {
   const stops: string[] = [];
   const capture: NetworkCapture = {
     environment: { NETWORK_FILE: "/tmp/requests" },
+    readActivity: async () => ({ kind: "unseen" as const }),
     stop: async () => {
       stops.push("stopped");
       return { kind: "recorded" as const, entries, notes };
@@ -176,7 +179,11 @@ describe("recording a run's requests", () => {
     const notes: string[] = [];
     const reason = "Network log unavailable: this iOS version isn't supported yet.";
     const recording = recordNetwork(
-      async () => ({ environment: {}, stop: async () => ({ kind: "unavailable" as const, reason }) }),
+      async () => ({
+        environment: {},
+        readActivity: async () => ({ kind: "unseen" as const }),
+        stop: async () => ({ kind: "unavailable" as const, reason }),
+      }),
       { note: (text) => notes.push(text) },
     );
     await recording.start();
@@ -217,6 +224,7 @@ describe("recording a run's requests", () => {
     const recording = recordNetwork(
       async () => ({
         environment: {},
+        readActivity: async () => ({ kind: "unseen" as const }),
         stop: async () => {
           throw new Error("file gone");
         },
@@ -230,5 +238,37 @@ describe("recording a run's requests", () => {
     await writeFile(path.join(folder, ".replay"), "a file, not a folder");
     await recording.save(folder, 1);
     expect(statuses[0]).toMatch(/^Couldn't save the run's requests: /);
+  });
+});
+
+describe("a capture that is turned off", () => {
+  it("sees no activity and says why it recorded nothing", async () => {
+    const start = networkCaptureFor("ios-simulator", { isOnForRun: false, settings: {} });
+    const capture = await start();
+    expect(capture.environment).toEqual({});
+    expect(await capture.readActivity()).toEqual({ kind: "unseen" });
+    expect(await capture.stop()).toEqual({ kind: "unavailable", reason: "Network log off for this run." });
+  });
+});
+
+describe("whether the app's requests are quiet", () => {
+  const QUIET_MS = 2_000;
+  const watched = (inFlight: number, changedAt: number) => ({
+    kind: "watched" as const,
+    inFlight,
+    changedAt,
+  });
+
+  it("isn't while a request is under way, however long it has been", () => {
+    expect(isNetworkQuiet(watched(1, 0), 60_000, QUIET_MS)).toBe(false);
+  });
+
+  it("is once none is under way and the last one finished long enough ago", () => {
+    expect(isNetworkQuiet(watched(0, 10_000), 11_999, QUIET_MS)).toBe(false);
+    expect(isNetworkQuiet(watched(0, 10_000), 12_000, QUIET_MS)).toBe(true);
+  });
+
+  it("is when nothing was seen, since there is nothing to wait for", () => {
+    expect(isNetworkQuiet({ kind: "unseen" }, 0, QUIET_MS)).toBe(true);
   });
 });

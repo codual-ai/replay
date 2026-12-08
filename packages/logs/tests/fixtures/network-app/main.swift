@@ -37,6 +37,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
   func run() async {
     do {
+      async let shorter = URLSession.shared.data(from: URL(string: "https://httpbin.org/delay/1")!)
+      async let longer = URLSession.shared.data(from: URL(string: "https://httpbin.org/delay/3")!)
+      let (_, rShort) = try await shorter
+      let (_, rLong) = try await longer
+      say("OVERLAP \(status(rShort)) \(status(rLong))")
       let (_, r1) = try await URLSession.shared.data(from: URL(string: "https://httpbin.org/get?item=42")!)
       say("GET \(status(r1))")
       var post = URLRequest(url: URL(string: "https://httpbin.org/post")!)

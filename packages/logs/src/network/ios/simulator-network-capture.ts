@@ -1,11 +1,17 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { z } from "zod";
+import { hasCode } from "../../has-code.js";
 import { parseJson } from "../../json.js";
 import { decodeEntry } from "../decode-body.js";
 import { parseEntries, readJsonLines } from "../entries-file.js";
-import { NETWORK_UNAVAILABLE, type NetworkReading, type StartNetworkCapture } from "../network-capture.js";
+import {
+  NETWORK_UNAVAILABLE,
+  type NetworkActivity,
+  type NetworkReading,
+  type StartNetworkCapture,
+} from "../network-capture.js";
 import { capturedEntrySchema } from "../network-entry.js";
 import { netlogLibrary } from "./build-netlog.js";
 
@@ -17,8 +23,14 @@ export const startSimulatorNetworkCapture: StartNetworkCapture = async (signal) 
   const library = await netlogLibrary(signal);
   const scratch = await mkdtemp(path.join(tmpdir(), "replay-network-"));
   const file = path.join(scratch, "network.jsonl");
+  const activityFile = path.join(scratch, "activity.json");
   return {
-    environment: { DYLD_INSERT_LIBRARIES: library, CODUAL_REPLAY_NETLOG: file },
+    environment: {
+      DYLD_INSERT_LIBRARIES: library,
+      CODUAL_REPLAY_NETLOG: file,
+      CODUAL_REPLAY_NETLOG_ACTIVITY: activityFile,
+    },
+    readActivity: () => readActivity(activityFile),
     stop: async () => {
       try {
         return await readEntries(file);
@@ -28,6 +40,20 @@ export const startSimulatorNetworkCapture: StartNetworkCapture = async (signal) 
     },
   };
 };
+
+const activitySchema = z.object({ inFlight: z.number().int().nonnegative(), changedAt: z.number() });
+
+/** What the library last wrote of the app's requests under way; `unseen` before the app has loaded it. */
+async function readActivity(file: string): Promise<NetworkActivity> {
+  const text = await readFile(file, "utf8").catch((error: unknown) => {
+    if (hasCode(error, "ENOENT")) return undefined;
+    throw error;
+  });
+  if (text === undefined) return { kind: "unseen" };
+  const activity = activitySchema.safeParse(parseJson(text));
+  if (!activity.success) throw new Error("Couldn't read which of the app's requests are under way.");
+  return { kind: "watched", ...activity.data };
+}
 
 /** The library's first line: whether it could watch the app's requests on this iOS. */
 const statusSchema = z.object({ netlog: z.enum(["watching", "unsupported"]) });

@@ -112,6 +112,30 @@ describe("capturing on the simulator", () => {
     });
   });
 
+  it("reads how many of the app's requests are under way, and nothing before the app loaded the library", async () => {
+    const capture = await startedCapture();
+    const file = capture.environment.CODUAL_REPLAY_NETLOG_ACTIVITY ?? "";
+    expect(path.dirname(file)).toBe(path.dirname(capture.environment.CODUAL_REPLAY_NETLOG ?? ""));
+    expect(await capture.readActivity()).toEqual({ kind: "unseen" });
+    await writeFile(file, '{"inFlight":1,"changedAt":1000}');
+    expect(await capture.readActivity()).toEqual({ kind: "watched", inFlight: 1, changedAt: 1_000 });
+    await capture.stop();
+    expect(await isThere(file)).toBe(false);
+  });
+
+  it.each([
+    ["a count below zero", '{"inFlight":-1,"changedAt":1000}'],
+    ["no time", '{"inFlight":1}'],
+    ["half a file", '{"inFlight":1,"chan'],
+  ])("fails in plain words when the activity file has %s", async (_, text) => {
+    const capture = await startedCapture();
+    await writeFile(capture.environment.CODUAL_REPLAY_NETLOG_ACTIVITY ?? "", text);
+    await expect(capture.readActivity()).rejects.toThrow(
+      "Couldn't read which of the app's requests are under way.",
+    );
+    await capture.stop();
+  });
+
   it("says so when the app never loaded the library", async () => {
     const capture = await startedCapture();
     expect(await capture.stop()).toEqual({
