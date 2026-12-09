@@ -21,7 +21,7 @@ export function registerNetworkTool(server: McpServer, folder: string): void {
   server.registerTool(
     "get_network",
     {
-      description: `Returns the HTTP(S) requests a launched run's app made, one line each: number, time, method, status, duration and address, at most ${MAX_LISTED_REQUESTS}. Filter by urlContains, status (a code such as 404, or a class such as "4xx") and method. Pass request with a number from the list to see that request in full, with its headers and bodies. Secret headers and the listed secrets show as [secret].`,
+      description: `Returns the HTTP(S) requests a launched run's app made, one line each: number, time, method, status, duration and address, at most ${MAX_LISTED_REQUESTS}. Filter by urlContains, status (a code such as 404, or a class such as "4xx") and method. Pass request with a number from the list to see that request in full, with its headers and bodies. Secret headers and the listed secrets show as [secret], and personal data, such as email addresses and the values of fields named for it, as [hidden].`,
       inputSchema: networkFilterSchema.extend({
         run: runRefSchema.describe('A run\'s number, or "last" or "previous".'),
         request: z.number().int().positive().optional(),

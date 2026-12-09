@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { runRefSchema } from "../compare/compare-runs.js";
 import { answer } from "../tool-replies.js";
+import type { EventNote } from "./analytics-event.js";
 import { checkEvents, eventCheckListSchema } from "./event-checks.js";
 import { checkLines, eventGroups, eventList } from "./events-text.js";
 import { readEvents } from "./read-events.js";
@@ -21,7 +22,7 @@ export function registerEventsTool(server: McpServer, folder: string): void {
   server.registerTool(
     "get_events",
     {
-      description: `Returns the analytics events a launched run's app sent, read from its requests and log lines as the analytics section of replay.json says: each event name with its count and where it came from (#5 is a request from get_network; line 12 is a log line, which shows the app called its tracking code, not that the event was sent), at most ${MAX_EVENT_LINES} lines. Pass list for one line per event in time order with its properties, nameContains to narrow by name, or checks to test them instead: each check has event (the exact name), count ("never", {"exactly": n} or {"atLeast": n}) and optional properties the event must equal, by field path; each comes back pass, FAIL or UNSURE (a value hidden as personal data, or events that couldn't be read) with a sentence. Personal data shows as [hidden].`,
+      description: `Returns the analytics events a launched run's app sent, read from its requests and log lines as the analytics section of replay.json says: each event name with its count and where it came from (#5 is a request from get_network; line 12 is a log line, which shows the app called its tracking code, not that the event was sent), at most ${MAX_EVENT_LINES} lines. Pass list for one line per event in time order with its properties, nameContains to narrow by name, or checks to test them instead: each check has event (the exact name), count ("never", {"exactly": n} or {"atLeast": n}) and optional properties the event must equal, by field path; each comes back pass, FAIL or UNSURE (a value hidden as personal data or a secret, or events that may be missing) with a sentence. Personal data shows as [hidden].`,
       inputSchema: z.strictObject({
         run: runRefSchema.describe('A run\'s number, or "last" or "previous".'),
         nameContains: z.string().min(1).optional(),
@@ -47,10 +48,12 @@ export function registerEventsTool(server: McpServer, folder: string): void {
   );
 }
 
-function firstNotes(notes: readonly string[]): string[] {
+function firstNotes(notes: readonly EventNote[]): EventNote[] {
   const shown = notes.slice(0, MAX_NOTES);
   const hidden = notes.length - shown.length;
-  return hidden === 0
-    ? shown
-    : [...shown, `${hidden} more notes not shown; replay events <run> shows them all.`];
+  if (hidden === 0) return shown;
+  return [
+    ...shown,
+    { kind: "info", text: `${hidden} more notes not shown; replay events <run> shows them all.` },
+  ];
 }

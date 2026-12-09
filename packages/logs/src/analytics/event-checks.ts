@@ -2,11 +2,11 @@ import { readFile, stat } from "node:fs/promises";
 import { z } from "zod";
 import { hasCode } from "../has-code.js";
 import { parseJson } from "../json.js";
-import { HIDDEN_MARK } from "../network/personal-text.js";
+import { HIDDEN_MARK, SECRET_MARK } from "../network/personal-text.js";
 import { describeIssues, SETTINGS_FILE } from "../settings/project-settings.js";
 import { type AnalyticsEvent, originsText, originText } from "./analytics-event.js";
 import { fieldPath } from "./analytics-settings.js";
-import { valueAt } from "./field-path.js";
+import { isObject, valueAt } from "./field-path.js";
 import type { RunEvents } from "./read-events.js";
 
 const MAX_CHECKS = 100;
@@ -47,7 +47,8 @@ export type EventCheck = z.infer<typeof eventCheckSchema>;
 
 /**
  * A check's result, with one plain sentence saying what was expected and what was seen. `unsure` when it could go
- * either way: a value it names is hidden in some of the events, or some events couldn't be read (the run's notes).
+ * either way: a value it names is hidden in some of the events, or a note says some events, or for a check of
+ * values some properties, may be missing.
  */
 export interface CheckResult {
   check: EventCheck;
@@ -88,31 +89,37 @@ function checkOne({ events, notes }: RunEvents, check: EventCheck): CheckResult 
   const named = events.filter((event) => event.name === check.event);
   const matching = new Set(named.filter((event) => hasValues(event, expected)));
   const mismatched = named.filter((event) => !matching.has(event));
-  // An event whose value for the check is hidden may or may not match.
-  const unknown = mismatched.filter((event) => hasHiddenValue(event, expected)).length;
+  const unknown = mismatched.filter((event) => mayMatch(event, expected)).length;
+  const isIncomplete = notes.some(
+    ({ kind }) =>
+      kind === "events-may-be-missing" || (kind === "properties-may-be-missing" && expected.length > 0),
+  );
   const { count } = check;
-  const [fewest, most] = [matching.size, matching.size + unknown];
+  // Events that may be missing could make the count anything above what was seen.
+  const [fewest, most] = [matching.size, isIncomplete ? Infinity : matching.size + unknown];
   const isSure = isCountMet(count, fewest) && isCountMet(count, most);
   const isPossible = isCountPossible(count, fewest, most);
-  const isIncomplete = notes.length > 0;
-  const outcome = outcomeOf({ isSure, isPossible, isIncomplete });
+  const outcome = outcomeOf({ isSure, isPossible });
   const expectation = outcome === "passed" ? "" : `, expected ${countText(count)}`;
   const seen = `${check.event} fired ${times(matching.size)}${withValues(expected)}${expectation}`;
   const detail = outcome === "passed" ? "" : mismatchText(mismatched, expected);
-  const missing = isSure && isIncomplete ? MAYBE_MISSING : "";
+  const missing = outcome === "unsure" && isIncomplete ? MAYBE_MISSING : "";
   return { check, outcome, sentence: `${seen}${originList([...matching])}.${detail}${missing}` };
 }
 
 const hasValues = (event: AnalyticsEvent, expected: Expected) =>
   expected.every(([path, value]) => valueAt(event.properties, path) === value);
 
-function outcomeOf(facts: {
-  isSure: boolean;
-  isPossible: boolean;
-  isIncomplete: boolean;
-}): CheckResult["outcome"] {
-  if (!facts.isPossible) return "failed";
-  return facts.isSure && !facts.isIncomplete ? "passed" : "unsure";
+/** Whether an event that doesn't match for sure might, as every value that differs is hidden. */
+const mayMatch = (event: AnalyticsEvent, expected: Expected) =>
+  expected.every(([path, value]) => {
+    const seen = valueAt(event.properties, path);
+    return seen === value || isObscured(event.properties, path);
+  });
+
+function outcomeOf({ isSure, isPossible }: { isSure: boolean; isPossible: boolean }): CheckResult["outcome"] {
+  if (!isPossible) return "failed";
+  return isSure ? "passed" : "unsure";
 }
 
 /** Whether some number of matching events from `fewest` to `most` meets the count. */
@@ -154,23 +161,37 @@ function mismatchText(mismatched: readonly AnalyticsEvent[], expected: Expected)
   return ` It fired ${times(mismatched.length)} with other values: ${shown.join("; ")}${more}.${hiddenNote(hiddenPaths(mismatched, expected))}`;
 }
 
-const hasHiddenValue = (event: AnalyticsEvent, expected: Expected) =>
-  expected.some(([path, value]) => isHidden(valueAt(event.properties, path), value));
-
 /** The expected paths whose value is hidden in any of the events. */
 const hiddenPaths = (events: readonly AnalyticsEvent[], expected: Expected) =>
   expected
-    .filter(([path, value]) => events.some((event) => isHidden(valueAt(event.properties, path), value)))
+    .filter(([path, value]) =>
+      events.some((event) => valueAt(event.properties, path) !== value && isObscured(event.properties, path)),
+    )
     .map(([path]) => path);
 
 function hiddenNote(paths: readonly string[]): string {
   if (paths.length === 0) return "";
   const [verb, pronoun] = paths.length === 1 ? ["is", "it"] : ["are", "they"];
-  return ` ${paths.join(", ")} ${verb} hidden as personal data, so ${pronoun} can't be compared; check another property, or the hiding rules in ${SETTINGS_FILE}.`;
+  return ` ${paths.join(", ")} ${verb} hidden as personal data or a secret, so ${pronoun} can't be compared; check another property, or the hiding rules in ${SETTINGS_FILE}.`;
 }
 
-const isHidden = (seen: unknown, expected: unknown) =>
-  typeof seen === "string" && seen.includes(HIDDEN_MARK) && seen !== expected;
+/**
+ * Whether the value at the path can't be known, as it was saved hidden, as personal data or a secret: the value, one
+ * it is inside, or, when it is missing, a key beside it, which hiding may have renamed.
+ */
+function isObscured(properties: Record<string, unknown>, path: string): boolean {
+  let at: unknown = properties;
+  for (const key of path.split(".")) {
+    if (isMarked(at)) return true;
+    if (!isObject(at)) return false;
+    if (!Object.hasOwn(at, key)) return Object.keys(at).some(isMarked);
+    at = at[key];
+  }
+  return isMarked(at);
+}
+
+const isMarked = (value: unknown) =>
+  typeof value === "string" && (value.includes(HIDDEN_MARK) || value.includes(SECRET_MARK));
 
 const valueText = (path: string, value: unknown) =>
   value === undefined ? `no ${path}` : `${path}=${JSON.stringify(value)}`;

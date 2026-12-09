@@ -11,8 +11,10 @@ export interface RunNetwork {
   entries: NetworkEntry[];
   /** Saved lines that aren't a request. */
   unreadable: number;
-  /** The run's notes about recording its requests, and runs `last` or `previous` passed over. */
+  /** The run's notes about recording its requests. */
   notes: string[];
+  /** Runs `last` or `previous` passed over, as they can't be read. */
+  passedOver: string[];
 }
 
 /** The requests of a run, named by its number, or the newest run (`last`) or the one before it (`previous`). */
@@ -20,8 +22,12 @@ export async function readNetwork(folder: string, ref: RunRef): Promise<RunNetwo
   const { header, passedOver } = await findRun(folder, ref);
   const lines = (await readJsonLines(networkFile(folder, header.id))) ?? [];
   const runNotes = header.notes.filter((note) => note.startsWith(NETWORK_NOTE));
-  const skipped = passedOver.map((id) => `Run ${id} can't be read, so ${ref} passed over it.`);
-  return { id: header.id, ...parseEntries(lines, networkEntrySchema), notes: [...skipped, ...runNotes] };
+  return {
+    id: header.id,
+    ...parseEntries(lines, networkEntrySchema),
+    notes: runNotes,
+    passedOver: passedOver.map((id) => `Run ${id} can't be read, so ${ref} passed over it.`),
+  };
 }
 
 /** The run, and the unreadable runs newer than it that `last` or `previous` passed over. */

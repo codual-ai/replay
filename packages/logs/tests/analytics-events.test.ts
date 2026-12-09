@@ -8,6 +8,7 @@ import { networkFile, saveNetwork } from "../src/network/network-file.js";
 import { saveRun } from "../src/runs.js";
 import { readSettings } from "../src/settings/project-settings.js";
 import { parseTag } from "../src/tag.js";
+import { mayBeMissing } from "./helpers/event-notes.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
 const NO_HIDING = { secrets: [], hideFields: [] };
@@ -201,14 +202,16 @@ describe("analytics events from a run's requests", () => {
     ]);
     const { events, notes } = await readEvents(folder, 1);
     expect(events.map(({ name }) => name)).toEqual(["7"]);
-    expect(notes).toEqual([
-      "Request 1's events couldn't be read: it has no body.",
-      "Request 2's events couldn't be read: its body isn't text.",
-      "Request 3's events couldn't be read: its body was cut at 64 KB.",
-      "Request 4's events couldn't be read: its body is a form; name the field holding the events with formField.",
-      "Request 5's events couldn't be read: it doesn't hold one event.",
-      "Request 7: 1 of its items aren't events with a name at meta.stream, action.",
-    ]);
+    expect(notes).toEqual(
+      mayBeMissing(
+        "Request 1's events couldn't be read: it has no body.",
+        "Request 2's events couldn't be read: its body isn't text.",
+        "Request 3's events couldn't be read: its body was cut at 64 KB.",
+        "Request 4's events couldn't be read: its body is a form; name the field holding the events with formField.",
+        "Request 5's events couldn't be read: it doesn't hold one event.",
+        "Request 7: 1 of its items aren't events with a name at meta.stream, action.",
+      ),
+    );
   });
 
   it("reads deeply nested bodies, and says which events have no properties and which saved lines are unreadable", async () => {
@@ -226,10 +229,14 @@ describe("analytics events from a run's requests", () => {
       ["start", {}],
       ["cancel", {}],
     ]);
+    const noProperties = (request: number) => ({
+      kind: "properties-may-be-missing",
+      text: `Request ${request}: 1 of its events have no object at params, so no properties.`,
+    });
     expect(notes).toEqual([
-      "1 saved requests couldn't be read.",
-      "Request 1: 1 of its events have no object at params, so no properties.",
-      "Request 2: 1 of its events have no object at params, so no properties.",
+      ...mayBeMissing("1 saved requests couldn't be read."),
+      noProperties(1),
+      noProperties(2),
     ]);
   });
 

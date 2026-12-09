@@ -4,7 +4,12 @@ import { CUT_MARK, type LogLine } from "../lines.js";
 import { hideInJson } from "../network/hide-in-json.js";
 import type { KindOf } from "../network/personal-names.js";
 import { hidePersonalText } from "../network/personal-text.js";
-import type { AnalyticsEvent, EventSource } from "./analytics-event.js";
+import {
+  type AnalyticsEvent,
+  type EventNote,
+  type EventSource,
+  eventsMayBeMissing,
+} from "./analytics-event.js";
 import type { LineEvents } from "./analytics-settings.js";
 import { eventOf, namePaths } from "./event-fields.js";
 import { isObject } from "./field-path.js";
@@ -25,13 +30,14 @@ export function lineEvents(lineKinds: readonly LineEvents[], kindOf: KindOf): Ev
   return {
     read: ({ lines }) => {
       const events: AnalyticsEvent[] = [];
-      const notes: string[] = [];
+      const notes: EventNote[] = [];
       lines.forEach((line, index) => {
         const lineKind = lineKinds.find(({ marker }) => line.text.includes(marker));
         if (lineKind === undefined) return;
         const read = lineEvent(line, lineKind, kindOf);
         const number = index + 1;
-        if (read.kind === "unreadable") notes.push(`Line ${number}'s event couldn't be read: ${read.reason}`);
+        if (read.kind === "unreadable")
+          notes.push(eventsMayBeMissing(`Line ${number}'s event couldn't be read: ${read.reason}`));
         else events.push({ ...read.event, sentAt: line.time, from: { kind: "line", line: number } });
       });
       return { events, notes };

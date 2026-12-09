@@ -49,14 +49,15 @@ export async function readSettingsText(folder: string): Promise<string | undefin
 export function settingsFromText(text: string): ProjectSettings {
   if (Buffer.byteLength(text) > MAX_FILE_BYTES)
     throw new Error(`${SETTINGS_FILE} is too big for a settings file.`);
-  const parsed = settingsSchema.safeParse(parseJson(text));
+  const parsed = settingsSchema.safeParse(settingsJson(text));
   if (!parsed.success) throw new Error(`${SETTINGS_FILE} isn't valid:\n${describeIssues(parsed.error)}`);
   return parsed.data;
 }
 
 const JSON_ERROR_LINE = /\(line (\d+) column \d+\)/;
 
-function parseJson(text: string): unknown {
+/** The settings file's JSON; fails, naming the line, when it isn't JSON. */
+function settingsJson(text: string): unknown {
   try {
     return JSON.parse(text);
   } catch (error) {

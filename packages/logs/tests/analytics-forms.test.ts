@@ -7,6 +7,7 @@ import { saveNetwork } from "../src/network/network-file.js";
 import { saveRun } from "../src/runs.js";
 import { readSettings } from "../src/settings/project-settings.js";
 import { parseTag } from "../src/tag.js";
+import { mayBeMissing } from "./helpers/event-notes.js";
 import { tempFolder } from "./helpers/fake-tools.js";
 
 const TRACK = "https://api.events.example.com/track/?ip=0";
@@ -110,7 +111,7 @@ describe("events in forms, base64 and addresses", () => {
     await writeFile(path.join(folder, "replay.json"), JSON.stringify({ ...SETTINGS, hideFields: ["data"] }));
     expect(await readEvents(folder, 1)).toMatchObject({
       events: [],
-      notes: ["Request 1's events couldn't be read: its data field is hidden as personal data."],
+      notes: mayBeMissing("Request 1's events couldn't be read: its data field is hidden as personal data."),
     });
   });
 
@@ -144,6 +145,16 @@ describe("events in forms, base64 and addresses", () => {
     expect(events.map(({ name }) => name)).toEqual(["fold_completed", "deck_opened"]);
   });
 
+  it("reads an address parameter when the host, an IP address, is saved hidden", async () => {
+    const settings = {
+      analytics: { requests: [{ urlContains: ":3000/e", queryField: "data", body: "array", name: "event" }] },
+    };
+    const url = `http://192.168.1.20:3000/e?data=${encodeURIComponent(base64(JSON_BATCH))}`;
+    const { events, notes } = await readEvents(await runWith(settings, [request(url, undefined, "GET")]), 1);
+    expect(notes).toEqual([]);
+    expect(events.map(({ name }) => name)).toEqual(["fold_completed", "deck_opened"]);
+  });
+
   it("says why a form's events couldn't be read", async () => {
     const plain = {
       analytics: {
@@ -153,14 +164,16 @@ describe("events in forms, base64 and addresses", () => {
     const formFolder = await runWith(plain, [
       request(TRACK, `data=${encodeURIComponent(base64(JSON_BATCH))}`),
     ]);
-    expect((await readEvents(formFolder, 1)).notes).toEqual([
-      "Request 1's events couldn't be read: its body is a form; name the field holding the events with formField.",
-    ]);
+    expect((await readEvents(formFolder, 1)).notes).toEqual(
+      mayBeMissing(
+        "Request 1's events couldn't be read: its body is a form; name the field holding the events with formField.",
+      ),
+    );
     const folder = await runWith(SETTINGS, [
       request(TRACK, "ip=1&verbose=1"),
       request(TRACK, "data=not%20events"),
       request(TRACK, `data=${base64("not json")}`),
-      request(`https://pixel.example.com/e?x=1`, undefined, "GET"),
+      request(`https://pixel.example.com/e#top?data=${base64(JSON_BATCH)}`, undefined, "GET"),
     ]);
     const settings = {
       analytics: {
@@ -171,12 +184,14 @@ describe("events in forms, base64 and addresses", () => {
       },
     };
     await writeFile(path.join(folder, "replay.json"), JSON.stringify(settings));
-    expect((await readEvents(folder, 1)).notes).toEqual([
-      "Request 1's events couldn't be read: its body has no data field.",
-      "Request 2's events couldn't be read: its data field holds neither JSON nor base64 JSON.",
-      "Request 3's events couldn't be read: its data field holds neither JSON nor base64 JSON.",
-      "Request 4's events couldn't be read: its address has no data parameter.",
-    ]);
+    expect((await readEvents(folder, 1)).notes).toEqual(
+      mayBeMissing(
+        "Request 1's events couldn't be read: its body has no data field.",
+        "Request 2's events couldn't be read: its data field holds neither JSON nor base64 JSON.",
+        "Request 3's events couldn't be read: its data field holds neither JSON nor base64 JSON.",
+        "Request 4's events couldn't be read: its address has no data parameter.",
+      ),
+    );
   });
 
   it("fills a kind in from its preset, its own fields winning, and names what's missing", async () => {

@@ -1,20 +1,25 @@
 import type { RunRef } from "../compare/compare-runs.js";
 import type { LogLine } from "../lines.js";
-import { networkNotes } from "../network/network-text.js";
+import { networkGaps, noRequestsNote } from "../network/network-text.js";
 import { fieldKindWith, type KindOf } from "../network/personal-names.js";
 import { type RunNetwork, readNetwork } from "../network/read-network.js";
 import { readRun } from "../runs.js";
 import { readSettings, SETTINGS_FILE } from "../settings/project-settings.js";
-import type { AnalyticsEvent, EventSource } from "./analytics-event.js";
+import {
+  type AnalyticsEvent,
+  type EventNote,
+  type EventSource,
+  eventsMayBeMissing,
+} from "./analytics-event.js";
 import type { AnalyticsSettings } from "./analytics-settings.js";
 import { lineEvents } from "./line-events.js";
 import { requestEvents } from "./request-events.js";
 
-/** A saved run's analytics events, oldest first, and what couldn't be read. */
+/** A saved run's analytics events, oldest first, and what to know about reading them. */
 export interface RunEvents {
   id: number;
   events: AnalyticsEvent[];
-  notes: string[];
+  notes: EventNote[];
 }
 
 /** The one place sources are chosen: the requests and the log lines `replay.json` names. */
@@ -44,14 +49,27 @@ export async function readEvents(folder: string, ref: RunRef): Promise<RunEvents
     id: network.id,
     events: readings.flatMap((reading) => reading.events).sort((one, other) => one.sentAt - other.sentAt),
     notes: [
-      ...(analytics.requests === undefined ? [] : networkNotes(network)),
-      ...(log?.notes ?? []),
+      ...network.passedOver.map(infoNote),
+      ...(analytics.requests === undefined ? [] : requestNotes(network)),
+      ...(log?.notes ?? []).map(eventsMayBeMissing),
       ...readings.flatMap((reading) => reading.notes),
     ],
   };
 }
 
-/** The run's saved lines, and its notes that aren't the network log's, such as lines that couldn't be read. */
+/** Whether some requests may be missing, or else, when there are none at all, that the run made none. */
+function requestNotes(network: RunNetwork): EventNote[] {
+  const gaps = networkGaps(network);
+  if (gaps.length > 0) return gaps.map(eventsMayBeMissing);
+  return network.entries.length === 0 ? [infoNote(noRequestsNote(network.id))] : [];
+}
+
+const infoNote = (text: string): EventNote => ({ kind: "info", text });
+
+/**
+ * The run's saved lines, and its notes that aren't the network log's, such as lines that couldn't be read. The run's
+ * file doesn't say which of these could hide lines, so each is taken to.
+ */
 async function savedLog(folder: string, network: RunNetwork): Promise<{ lines: LogLine[]; notes: string[] }> {
   const { lines, notes } = await readRun(folder, network.id);
   return { lines, notes: notes.filter((note) => !network.notes.includes(note)) };

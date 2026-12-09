@@ -2,7 +2,13 @@ import { parseJson } from "../json.js";
 import { hideInJson } from "../network/hide-in-json.js";
 import type { NetworkEntry } from "../network/network-entry.js";
 import type { KindOf } from "../network/personal-names.js";
-import type { AnalyticsEvent, EventReading, EventSource } from "./analytics-event.js";
+import {
+  type AnalyticsEvent,
+  type EventNote,
+  type EventReading,
+  type EventSource,
+  eventsMayBeMissing,
+} from "./analytics-event.js";
 import type { RequestEvents } from "./analytics-settings.js";
 import { eventOf, namePaths } from "./event-fields.js";
 import { isObject, valueAt } from "./field-path.js";
@@ -39,7 +45,10 @@ function requestReading(
 ): EventReading {
   const body = bodyItems(entry, requestKind, kindOf);
   if (body.kind === "unreadable")
-    return { events: [], notes: [`Request ${request}'s events couldn't be read: ${body.reason}`] };
+    return {
+      events: [],
+      notes: [eventsMayBeMissing(`Request ${request}'s events couldn't be read: ${body.reason}`)],
+    };
   const read = body.items.flatMap((item) => eventOf(item, requestKind) ?? []);
   const events = read.map(
     ({ name, properties }): AnalyticsEvent => ({
@@ -49,17 +58,20 @@ function requestReading(
       from: { kind: "request", request },
     }),
   );
-  const notes: string[] = [];
+  const notes: EventNote[] = [];
   const unnamed = body.items.length - read.length;
   if (unnamed > 0)
     notes.push(
-      `Request ${request}: ${unnamed} of its items aren't events with a name at ${namePaths(requestKind).join(", ")}.`,
+      eventsMayBeMissing(
+        `Request ${request}: ${unnamed} of its items aren't events with a name at ${namePaths(requestKind).join(", ")}.`,
+      ),
     );
   const withoutProperties = read.filter(({ properties }) => properties === undefined).length;
   if (withoutProperties > 0)
-    notes.push(
-      `Request ${request}: ${withoutProperties} of its events have no object at ${requestKind.properties}, so no properties.`,
-    );
+    notes.push({
+      kind: "properties-may-be-missing",
+      text: `Request ${request}: ${withoutProperties} of its events have no object at ${requestKind.properties}, so no properties.`,
+    });
   return { events, notes };
 }
 

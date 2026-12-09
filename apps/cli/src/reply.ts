@@ -29,9 +29,10 @@ Usage:
       Show the HTTP(S) requests a launched run's app made, one line each: number, time, method, status,
       duration and address. A run is its number, or last or previous. --json prints them in full.
   replay events <run> [folder] [--name <text>] [--list | --json]
-      Show the analytics events a launched run's app sent, read from its requests as replay.json's
-      analytics section says: each name with its count and requests. --list shows one line per event,
-      --json prints them in full, and --name keeps the names holding the text.
+      Show the analytics events a launched run's app sent, read from its requests and log lines as
+      replay.json's analytics section says: each name with its count and the requests or lines it came
+      from; a line shows the app called its tracking code, not that the event was sent. --list shows
+      one line per event, --json prints them in full, and --name keeps the names holding the text.
   replay events <run> [folder] --expect <checks.json>
       Check the events against the file's checks, such as an event firing exactly once with a value, and
       fail when any check fails.

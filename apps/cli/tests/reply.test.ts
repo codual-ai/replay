@@ -11,6 +11,11 @@ describe("reply", () => {
     },
   );
 
+  it("says events come from requests and log lines, and what a line shows", () => {
+    expect(HELP).toContain("read from its requests and log lines");
+    expect(HELP).toContain("a line shows the app called its tracking code, not that the event was sent");
+  });
+
   it.each([[["--version"]], [["-v"]]])("shows the version for %j", (args) => {
     expect(reply(args, VERSION)).toEqual({ ok: true, text: VERSION });
   });

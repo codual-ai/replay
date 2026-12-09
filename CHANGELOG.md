@@ -54,6 +54,13 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Fixed
 
+- Event checks: a note that can't hide events, such as "Run 3 made no requests.", no longer makes a check unsure,
+  and a check that might be met by events that weren't recorded is unsure, not failed.
+- Event checks: an event whose checked value is known to differ no longer counts as a possible match because another
+  checked value is hidden.
+- Events in an address parameter are read when the host, an IP address, is saved as `[hidden]`.
+- `replay events --help` says events come from log lines too, and `get_network` says personal data shows as
+  `[hidden]`.
 - Network logs no longer save passwords and tokens: values of fields and parameters named for a secret
   (`password`, `client_secret`, `access_token`, `api_key` and the like) become `[secret]` in bodies, forms and
   addresses, by the same rule as headers.

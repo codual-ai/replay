@@ -56,7 +56,7 @@ async function analyticsSettings(folder: string) {
 }
 
 function runNotes({ id, notes }: RunEvents): string[] {
-  const shown = notes.slice(0, MAX_NOTES_PER_RUN).map((note) => `Run ${id}: ${note}`);
+  const shown = notes.slice(0, MAX_NOTES_PER_RUN).map(({ text }) => `Run ${id}: ${text}`);
   const hidden = notes.length - shown.length;
   return hidden === 0
     ? shown

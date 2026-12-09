@@ -64,7 +64,9 @@ function withNotes(run: RunEvents, lines: readonly string[], maxLines: number): 
 
 /** What to know before reading the events: why some couldn't be read, or that the run sent none. */
 export function eventNotes({ id, events, notes }: RunEvents): string[] {
-  return events.length === 0 && notes.length === 0 ? [`Run ${id} sent no analytics events.`] : notes;
+  return events.length === 0 && notes.length === 0
+    ? [`Run ${id} sent no analytics events.`]
+    : notes.map(({ text }) => text);
 }
 
 const noMatch = ({ id, events }: RunEvents, shown: number) =>

@@ -48,11 +48,18 @@ export const matchingEntries = (network: RunNetwork, filter: NetworkFilter) =>
   network.entries.filter((entry) => matchesFilter(entry, filter));
 
 /** What to know before reading the requests: notes from recording them, or that the run made none. */
-export function networkNotes({ id, entries, unreadable, notes }: RunNetwork): string[] {
-  const unreadableNote = unreadable === 0 ? [] : [`${unreadable} saved requests couldn't be read.`];
-  const all = [...notes, ...unreadableNote];
-  return entries.length === 0 && all.length === 0 ? [`Run ${id} made no requests.`] : all;
+export function networkNotes(network: RunNetwork): string[] {
+  const all = [...network.passedOver, ...networkGaps(network)];
+  return network.entries.length === 0 && all.length === 0 ? [noRequestsNote(network.id)] : all;
 }
+
+/** Notes saying some of the run's requests may be missing: from recording them, or saved ones that can't be read. */
+export const networkGaps = ({ unreadable, notes }: RunNetwork): string[] => [
+  ...notes,
+  ...(unreadable === 0 ? [] : [`${unreadable} saved requests couldn't be read.`]),
+];
+
+export const noRequestsNote = (id: number) => `Run ${id} made no requests.`;
 
 const numbered = ({ entries }: RunNetwork): NumberedEntry[] =>
   entries.map((entry, index) => ({ number: index + 1, entry }));

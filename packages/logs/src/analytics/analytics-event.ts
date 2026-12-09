@@ -40,10 +40,23 @@ export function originsText(origins: readonly EventOrigin[]): string {
 
 const unique = (texts: readonly string[]) => [...new Set(texts)];
 
-/** The events a source read, oldest first, and one sentence for each thing it couldn't read. */
+/**
+ * A note on reading a run's events: `events-may-be-missing` when what it says could hide events, such as a request
+ * that couldn't be read, so a check can't be sure; `properties-may-be-missing` when events were read without their
+ * properties, so a check of property values can't be; `info` when it hides nothing, such as the run making no
+ * requests.
+ */
+export interface EventNote {
+  kind: "events-may-be-missing" | "properties-may-be-missing" | "info";
+  text: string;
+}
+
+export const eventsMayBeMissing = (text: string): EventNote => ({ kind: "events-may-be-missing", text });
+
+/** The events a source read, oldest first, and a note for each thing it couldn't read. */
 export interface EventReading {
   events: AnalyticsEvent[];
-  notes: string[];
+  notes: EventNote[];
 }
 
 /** Reads events from what a run saved. Each kind of source is an adapter, chosen in `read-events.ts`. */

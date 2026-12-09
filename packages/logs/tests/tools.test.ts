@@ -198,6 +198,8 @@ describe("the agent's tools", () => {
       "Then call run_and_collect with the same tag, and remove_debug_logs",
     );
     expect(described.get("run_and_collect")).toContain("remove them with remove_debug_logs when done");
+    expect(described.get("get_network")).toContain("show as [secret], and personal data");
+    expect(described.get("get_network")).toContain("as [hidden]");
     expect(described.get("remove_debug_logs")).toContain("call it before finishing");
     expect(DEBUG_LOOP).toContain(
       "After the fix, run_and_collect again, then compare_runs, and put its markdown in your final message",

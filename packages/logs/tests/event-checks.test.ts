@@ -76,7 +76,7 @@ describe("checks on a run's events", () => {
 
   it("is unsure when a value it names is hidden, and fails only when no hidden value could make it pass", () => {
     const hidden =
-      "user_email is hidden as personal data, so it can't be compared; check another property, or the hiding rules in replay.json.";
+      "user_email is hidden as personal data or a secret, so it can't be compared; check another property, or the hiding rules in replay.json.";
     expect(
       sentences(
         { event: "profile_saved", count: { exactly: 1 }, properties: { user_email: "maya@example.com" } },
@@ -100,7 +100,12 @@ describe("checks on a run's events", () => {
   });
 
   it("prints notes, one line per check, and how many passed", () => {
-    const run = { ...RUN, notes: ["Request 9's events couldn't be read: its body isn't JSON."] };
+    const run: RunEvents = {
+      ...RUN,
+      notes: [
+        { kind: "events-may-be-missing", text: "Request 9's events couldn't be read: its body isn't JSON." },
+      ],
+    };
     const results = checkEvents(run, [
       { event: "search_start", count: { exactly: 1 } },
       { event: "search_cancel", count: { exactly: 1 } },
@@ -115,6 +120,85 @@ describe("checks on a run's events", () => {
       "pass  search_start fired 1 time (request #1).",
       "1 of 1 check passed.",
     ]);
+  });
+
+  it("is unsure, not failed, when events may be missing, and passes despite a note that can't hide any", () => {
+    const missing: RunEvents = {
+      ...RUN,
+      notes: [
+        {
+          kind: "events-may-be-missing",
+          text: "Network log unavailable: this iOS version isn't supported yet.",
+        },
+      ],
+    };
+    expect(
+      checkEvents(missing, [
+        { event: "search_error", count: { exactly: 1 } },
+        { event: "search_cancel", count: { atLeast: 2 } },
+        { event: "search_cancel", count: "never" },
+      ]).map(({ outcome }) => outcome),
+    ).toEqual(["unsure", "passed", "failed"]);
+    const informed: RunEvents = { ...RUN, notes: [{ kind: "info", text: "Run 4 made no requests." }] };
+    expect(checkEvents(informed, [{ event: "search_error", count: "never" }])[0]?.outcome).toBe("passed");
+  });
+
+  it("stays sure of a count when only properties may be missing, but not of a value", () => {
+    const run: RunEvents = {
+      ...RUN,
+      notes: [
+        { kind: "properties-may-be-missing", text: "Request 7: 1 of its events have no object at props." },
+      ],
+    };
+    expect(
+      checkEvents(run, [
+        { event: "fold_completed", count: { exactly: 2 } },
+        { event: "fold_completed", count: { exactly: 1 }, properties: { steps: 32 } },
+      ]).map(({ outcome }) => outcome),
+    ).toEqual(["failed", "unsure"]);
+  });
+
+  it("lets a value known to differ rule an event out, even when another checked value is hidden", () => {
+    const run: RunEvents = {
+      id: 1,
+      notes: [],
+      events: [event(2, "profile_saved", { user_email: "[hidden]", plan: "pro" })],
+    };
+    const check: EventCheck = {
+      event: "profile_saved",
+      count: { exactly: 1 },
+      properties: { user_email: "maya@example.com", plan: "free" },
+    };
+    expect(checkEvents(run, [check])[0]?.outcome).toBe("failed");
+    expect(
+      checkEvents(run, [{ ...check, properties: { ...check.properties, plan: "pro" } }])[0]?.outcome,
+    ).toBe("unsure");
+  });
+
+  it("takes a secret as unknown too, never as a value that rules an event out", () => {
+    const run: RunEvents = {
+      id: 1,
+      notes: [],
+      events: [event(2, "key_saved", { api_key: "[secret]", plan: "pro" })],
+    };
+    const check: EventCheck = {
+      event: "key_saved",
+      count: "never",
+      properties: { api_key: "k-1", plan: "pro" },
+    };
+    expect(checkEvents(run, [check])[0]?.outcome).toBe("unsure");
+    const renamed: RunEvents = {
+      id: 1,
+      notes: [],
+      events: [event(3, "signed_in", { credentials: { "[secret]": "[secret]" }, method: "email" })],
+    };
+    const signIn: EventCheck = {
+      event: "signed_in",
+      count: "never",
+      properties: { "credentials.password": "abc" },
+    };
+    expect(checkEvents(renamed, [signIn])[0]?.outcome).toBe("unsure");
+    expect(checkEvents(renamed, [{ ...signIn, properties: { method: "sso" } }])[0]?.outcome).toBe("passed");
   });
 
   it("reads checks from JSON, naming each bad field", () => {

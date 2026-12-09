@@ -165,6 +165,36 @@ describe("replay events", () => {
     await expect(events(["1", folder])).rejects.toThrow("replay.json has no analytics section");
   });
 
+  it("passes a check when the run made no requests, and is unsure when its requests couldn't be recorded", async () => {
+    const unavailable = "Network log unavailable: this iOS version isn't supported yet.";
+    await saveRun(1, []);
+    await saveRun(2, [], [unavailable]);
+    const checks = path.join(folder, "checks.json");
+    await writeFile(checks, JSON.stringify({ checks: [{ event: "app.search:cancel", count: "never" }] }));
+    const none = captured();
+    await events(["1", folder, "--expect", checks]);
+    expect(none.stdout).toBe(
+      "Run 1 made no requests.\npass  app.search:cancel fired 0 times.\n1 of 1 check passed.\n",
+    );
+    expect(process.exitCode).toBeUndefined();
+    await writeFile(
+      checks,
+      JSON.stringify({ checks: [{ event: "app.search:cancel", count: { exactly: 1 } }] }),
+    );
+    const unrecorded = captured();
+    await events(["2", folder, "--expect", checks]);
+    expect(unrecorded.stdout).toBe(
+      [
+        unavailable,
+        "UNSURE  app.search:cancel fired 0 times, expected exactly 1. Some events may be missing (see the notes above), so this can't be confirmed.",
+        "0 of 1 check passed; 1 unsure.",
+        "",
+      ].join("\n"),
+    );
+    expect(process.exitCode).toBe(1);
+    process.exitCode = undefined;
+  });
+
   it("checks the events against a file with --expect, failing when any check fails", async () => {
     await saveRun(1, REQUESTS);
     const checks = path.join(folder, "checks.json");

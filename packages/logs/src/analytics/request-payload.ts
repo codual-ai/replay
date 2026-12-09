@@ -46,12 +46,15 @@ export function payloadOf(
 
 const unreadable = (reason: string): Payload => ({ kind: "unreadable", reason });
 
+/**
+ * The parameter's value in the address's query. The query is read on its own, as the host may be hidden as personal
+ * data (`http://[hidden]:3000/…`), which a URL can't hold.
+ */
 function queryValue(url: string, name: string): string | undefined {
-  try {
-    return new URL(url).searchParams.get(name) ?? undefined;
-  } catch {
-    return undefined;
-  }
+  const [beforeFragment = ""] = url.split("#");
+  const at = beforeFragment.indexOf("?");
+  if (at === -1) return undefined;
+  return new URLSearchParams(beforeFragment.slice(at + 1)).get(name) ?? undefined;
 }
 
 function jsonIn(value: string, where: string): Payload {
