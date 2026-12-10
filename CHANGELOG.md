@@ -9,6 +9,9 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- Run from your app's folder when its Xcode project is in a folder inside it: Replay looks in `ios`, or in the folder
+  `iosFolder` names in `replay.json`, such as `iosApp` or `ios/App`. `.replay/`, `replay.json` and debug logs stay in
+  your app's folder.
 - With an `analytics` section in `replay.json` and the network log on, a run that ends on its own sends the app to the background and waits
   (3 to 10 s) for its requests to finish before quitting it, so events an analytics library queued are sent within
   the run. The run's notes say how long it waited, or how many requests were still in progress.
@@ -85,7 +88,7 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Changed in the library
 
-- Runs apps with `@codual/runner` 0.4.0, and takes its Xcode advice from the runner.
+- Runs apps with `@codual/runner` 0.6.0, and takes its Xcode advice from the runner.
 
 ## @codual/replay 0.1.1
 

@@ -1,4 +1,3 @@
-import { findApp } from "@codual/runner";
 import type { Drive } from "../app-screen.js";
 import { type AppRun, appOutcome, savedOutcome } from "../crash/app-outcome.js";
 import { networkCaptureFor } from "../network/capture-for-device.js";
@@ -66,9 +65,9 @@ async function launchAndCapture<T>(
   options: RecordOptions,
 ): Promise<DrivenRun<T>> {
   const { signal, onStatus } = options;
-  const app = await findApp(folder, signal);
   const settings = await readSettings(folder);
   const runner = replayRunner();
+  const app = await runner.findApp(folder, signal, { projectFolder: settings.iosFolder });
   const simulator = await runner.openSimulator(signal);
   try {
     onStatus?.(`Building ${app.scheme}…`);

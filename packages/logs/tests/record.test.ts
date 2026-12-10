@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -301,11 +301,33 @@ describe("recording a launch", () => {
     expect(await LOCK_HELD()).toBe(false);
   });
 
+  it("builds the project in the folder iosFolder names, and keeps the run in the app's folder", async () => {
+    const { folder, replies } = await buildableApp();
+    await rename(path.join(folder, "Shop.xcodeproj"), path.join(folder, "iosApp.tmp"));
+    await mkdir(path.join(folder, "iosApp"));
+    await rename(path.join(folder, "iosApp.tmp"), path.join(folder, "iosApp", "Shop.xcodeproj"));
+    await writeFile(path.join(folder, "replay.json"), JSON.stringify({ iosFolder: "iosApp" }));
+    const calls = await fakeTools([
+      ...replies,
+      logStream([]),
+      { call: ["xcrun", "simctl", "launch"], stdout: "[TASK-123] cart total: 42\r\n" },
+    ]);
+    const run = await recordLaunch(folder, tag);
+    expect(await calls()).toContainEqual([
+      "xcodebuild",
+      "-list",
+      "-json",
+      "-project",
+      path.join(folder, "iosApp", "Shop.xcodeproj"),
+    ]);
+    expect((await readRun(folder, run.id)).id).toBe(run.id);
+  });
+
   it("looks for the app before it runs any tool", async () => {
     const { replies } = await buildableApp();
     const calls = await fakeTools(replies);
     await expect(recordLaunch(await tempFolder(), tag)).rejects.toThrow(
-      "There's no app in this folder: no .xcodeproj or .xcworkspace.",
+      "There's no app in this folder or its ios folder: no .xcodeproj or .xcworkspace.",
     );
     expect(await calls()).toEqual([]);
   });

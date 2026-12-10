@@ -14,6 +14,17 @@ const MAX_HIDDEN_FIELDS = 100;
 /** A settings file is a few lines; a bigger one is refused before it is read as JSON. */
 const MAX_FILE_BYTES = 64 * 1024;
 
+// The longest path macOS takes.
+const MAX_FOLDER_LENGTH = 1024;
+const NOT_INSIDE = "has to be a folder inside the app's folder, such as iosApp or ios/App";
+
+/** A relative path, such as `iosApp` or `ios/App`, whose every name is a real folder name, not `.` or `..`. */
+const isInsideFolder = (folder: string) =>
+  !folder.includes("\u0000") &&
+  folder.split("/").every((name) => name !== "" && name !== "." && name !== "..");
+
+const iosFolder = z.string().max(MAX_FOLDER_LENGTH).refine(isInsideFolder, NOT_INSIDE);
+
 const fieldName = z
   .string()
   .regex(FIELD_NAME, "has to be a field name: up to 64 letters, digits, _, - or .")
@@ -26,6 +37,7 @@ const settingsSchema = z.strictObject({
     .max(MAX_HIDDEN_FIELDS, `lists more than ${MAX_HIDDEN_FIELDS} fields`)
     .optional(),
   analytics: analyticsSettingsSchema.optional(),
+  iosFolder: iosFolder.optional(),
 });
 
 /** What `replay.json` sets for the project; all optional. */

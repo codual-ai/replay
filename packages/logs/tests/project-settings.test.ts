@@ -25,6 +25,17 @@ describe("replay.json", () => {
     });
   });
 
+  it("reads the folder that holds the iOS project, and refuses one outside the app's folder", async () => {
+    for (const folder of ["ios/App", "iOS App", "apps/mobile/ios/App/Shop"])
+      expect(await readSettings(await folderWith(JSON.stringify({ iosFolder: folder })))).toEqual({
+        iosFolder: folder,
+      });
+    for (const folder of ["../other", "/tmp/app", "ios/../..", ".", "", "ios/", "ios\u0000App"])
+      await expect(readSettings(await folderWith(JSON.stringify({ iosFolder: folder })))).rejects.toThrow(
+        "- iosFolder: has to be a folder inside the app's folder, such as iosApp or ios/App",
+      );
+  });
+
   it("names each bad field, and the line of JSON that isn't valid", async () => {
     await expect(readSettings(await folderWith('{ "network": "no" }'))).rejects.toThrow(
       "replay.json isn't valid:\n- network: Invalid input: expected boolean, received string",
