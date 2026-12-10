@@ -5,6 +5,7 @@ import { diagnosticReportsFolder, type FoundReport, waitForCrashReport } from ".
 import { checkOptions, validLaunch } from "./launch-input.js";
 import { type ProcessEnd, processEnd } from "./process-end.js";
 import { summaryOf } from "./report-summary.js";
+import { uncaughtExceptionReason } from "./uncaught-exception.js";
 
 /** One launch of an app on a simulator, once its process has ended. */
 export interface AppLaunch {
@@ -110,12 +111,20 @@ async function crashReport(
     if (found.kind !== "found") return { kind: "not-found", reason: notFoundText(found, signal) };
     const symbolicate = (binary: string, loadAddress: number, address: number) =>
       atos(binary, loadAddress, address, signal);
-    const summary = await summaryOf(found.report.body, launch.appPath, symbolicate);
-    return { kind: "found", summary, text: found.report.text };
+    const [summary, reason] = await Promise.all([
+      summaryOf(found.report.body, launch.appPath, symbolicate),
+      uncaughtExceptionReason(launch, signal),
+    ]);
+    return { kind: "found", summary: withReason(summary, reason), text: found.report.text };
   } catch (error) {
     const reason = `The app crashed, but its crash report couldn't be looked for: ${pathlessErrorText(error)}`;
     return { kind: "not-found", reason: asSentence(reason) };
   }
+}
+
+/** The summary with an uncaught exception's reason as its `failure`, unless Swift's runtime already named one. */
+function withReason(summary: CrashSummary, reason: string | undefined): CrashSummary {
+  return summary.failure !== undefined || reason === undefined ? summary : { ...summary, failure: reason };
 }
 
 function notFoundText(

@@ -1,10 +1,10 @@
 import { z } from "zod";
 
 /**
- * What a crash report says: the exception, what Swift's runtime said stopped the app (`failure`, such as `Index
- * out of range`, when it said), the library function it crashed inside (`crashedInside`, such as `SwiftUICore:
- * ForEachState.item(at:offset:)`, when it crashed outside its own code), the app's own top frames on the crashed
- * thread, and when.
+ * What a crash report says: the exception, what stopped the app (`failure`, when known: what Swift's runtime said,
+ * such as `Index out of range`, or an uncaught exception's reason from the simulator's log, such as `Error: boom`),
+ * the library function it crashed inside (`crashedInside`, such as `SwiftUICore: ForEachState.item(at:offset:)`,
+ * when it crashed outside its own code), the app's own top frames on the crashed thread, and when.
  */
 const crashSummarySchema = z.object({
   exception: z.string(),

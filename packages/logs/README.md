@@ -46,9 +46,9 @@ the simulator's crash report from `~/Library/Logs/DiagnosticReports`. The outcom
 - `not-crashed`: the log names a clean exit (status 0), a force-quit, a voluntary exit, or SIGTERM after you quit
   the app yourself (`quitByCaller: true`).
 - `crashed`: the process died of a crash signal, such as `SIGSEGV`. `report` holds a `summary` (the exception, what
-  Swift's runtime said stopped the app as `failure`, the library function it crashed inside as `crashedInside`,
-  the time and up to eight of the app's own frames, without the compiler's) and the report's whole `text`, or the
-  reason no report was found.
+  Swift's runtime said stopped the app or an uncaught exception's reason as `failure`, the library function it
+  crashed inside as `crashedInside`, the time and up to eight of the app's own frames, without the compiler's) and
+  the report's whole `text`, or the reason no report was found.
 - `unclear`: the log was read and names no exit, or one that is neither of the above, such as `SIGKILL`.
 - `unknown`: the check couldn't run or finish.
 

@@ -9,6 +9,9 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- A crash from an exception nothing caught names its reason, from the simulator's log: `The app crashed: Error: boom
+  at …` for a JavaScript error, or `*** -[__NSArrayM objectAtIndex:]: index 5 beyond bounds [0 .. 2] at …`, not
+  only `EXC_CRASH`.
 - Run from your app's folder when its Xcode project is in a folder inside it: Replay looks in `ios`, or in the folder
   `iosFolder` names in `replay.json`, such as `iosApp` or `ios/App`. `.replay/`, `replay.json` and debug logs stay in
   your app's folder.
@@ -89,6 +92,7 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 ### Changed in the library
 
 - Runs apps with `@codual/runner` 0.6.0, and takes its Xcode advice from the runner.
+- `launchOutcome`'s crash summary gives an uncaught exception's reason as `failure`.
 
 ## @codual/replay 0.1.1
 

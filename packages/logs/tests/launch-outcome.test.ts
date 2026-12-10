@@ -73,6 +73,56 @@ describe("asking whether a launched app crashed", () => {
     expect(statuses).toEqual(["The app crashed (SIGSEGV); waiting for its crash report…"]);
   });
 
+  const terminatingLine = (reason: string) =>
+    JSON.stringify({
+      eventMessage: `*** Terminating app due to uncaught exception 'E', reason: '${reason}'\n*** First throw call stack:`,
+    });
+  // The reason's query alone names an end time, so it can be answered apart from the query for how the process ended.
+  const reasonQuery = [
+    ...logShow,
+    "--style",
+    "ndjson",
+    "--start",
+    `@${Math.floor(launch.launchedAt / 1000)}`,
+    "--end",
+  ];
+  const SIGABRT = "domain:signal(2) code:SIGABRT(6)";
+
+  it("names an uncaught exception's reason from the simulator's log as what stopped the app", async () => {
+    const reportsFolder = await tempFolder();
+    await placeReport(reportsFolder, "shop-crash", "Shop.ips");
+    const calls = await fakeTools([
+      {
+        call: reasonQuery,
+        stdout: `${terminatingLine("An earlier one")}\n${terminatingLine("Error: boom, stack:\nonPress@1:200")}\n`,
+      },
+      { call: logShow, stdout: `${processExited(launch.pid, SIGABRT)}\n` },
+    ]);
+    const outcome = await launchOutcome(launch, { reportsFolder });
+    if (outcome.kind !== "crashed" || outcome.report.kind !== "found")
+      throw new Error("Expected a found report.");
+    expect(crashLine(outcome.report.summary)).toBe(
+      "The app crashed: Error: boom at CartView.total.getter (CartView.swift:42).",
+    );
+    const query = (await calls()).find((call) => call.includes("--end"))?.at(-1);
+    expect(query).toBe(
+      `processIdentifier == ${launch.pid} AND senderImagePath ENDSWITH "/CoreFoundation.framework/CoreFoundation" AND eventMessage BEGINSWITH "*** Terminating app due to uncaught exception"`,
+    );
+  });
+
+  it("keeps what Swift's runtime said stopped the app over an exception's reason", async () => {
+    const reportsFolder = await tempFolder();
+    await placeReport(reportsFolder, "swift-index-crash", "Shop.ips");
+    await fakeTools([
+      { call: reasonQuery, stdout: `${terminatingLine("Something else")}\n` },
+      { call: logShow, stdout: `${processExited(launch.pid, "domain:signal(2) code:SIGTRAP(5)")}\n` },
+    ]);
+    const outcome = await launchOutcome(launch, { reportsFolder });
+    if (outcome.kind !== "crashed" || outcome.report.kind !== "found")
+      throw new Error("Expected a found report.");
+    expect(outcome.report.summary.failure).toBe("Index out of range");
+  });
+
   it("says the app didn't crash for a clean exit or a force-quit", async () => {
     for (const status of ["domain:exit(1) code:0", "domain:frontboard(10) code:force-quit(0xfbfbfbfb)"]) {
       await processEnds(status);
