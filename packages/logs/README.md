@@ -79,6 +79,33 @@ lines in the same process are left out. Each line goes through `redacted`. A val
 as Apple writes it, but the simulator often writes private values in full. It reads the log for at most 5 seconds
 and gives `[]` when it can't.
 
+## The app's last requests
+
+`startNetworkCapture` records the HTTP(S) requests of an app you launch on a simulator, so a crash summary can show
+what servers sent the app before it crashed:
+
+```ts
+const capture = await startNetworkCapture();
+let reading;
+try {
+  // Launch the app with capture.environment added to its environment, and wait for its process to end.
+} finally {
+  reading = await capture.stop(); // Also cleans up, so it runs even when the launch fails.
+}
+const networkCalls = reading.kind === "recorded" ? reading.entries : [];
+const text = crashSummary(outcome, { networkCalls, lastLines, secrets: [apiToken] });
+```
+
+The app loads a small library from Replay at launch, so pass `environment` to the launch itself (for `simctl
+launch`, each name with a `SIMCTL_CHILD_` prefix). It builds that library with Xcode's compiler the first time and
+keeps it in `~/Library/Caches/codual-replay`. `stop` gives `unavailable`, with its reason, when the app's iOS
+can't be watched.
+
+The summary shows the last five requests, oldest first: each one's method, status and address, then what came
+back on one line, cut to 600 characters, with the spaces inside its strings kept. A request is shown whole or left
+out, oldest first, so a response never loses its request; they take at most 1,000 characters when printed lines
+follow. Secret headers and fields, personal data and `secrets` are hidden, as in a run's saved network log.
+
 ## What `redacted` hides
 
 `crashSummary` passes its whole text through `redacted`. Call `redacted(text, secrets)` yourself for other
