@@ -84,13 +84,15 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 - First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a
   folder with no app. Every command shows its help for `--help` or `-h`.
 
-### Added to the library
+## @codual/replay 0.1.2
+
+### Added
 
 - `lastSystemLogLines` on `@codual/replay/crash`: the last lines an ended app wrote to the system log (`Logger`,
   `os_log`, `NSLog`), to add to `crashSummary`'s `lastLines`.
 - `quitByCaller` for `launchOutcome`: say you quit the app yourself, so a SIGTERM exit counts as that quit.
 
-### Changed in the library
+### Changed
 
 - Runs apps with `@codual/runner` 0.6.0, and takes its Xcode advice from the runner.
 - `launchOutcome`'s crash summary gives an uncaught exception's reason as `failure`.
