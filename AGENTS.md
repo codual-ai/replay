@@ -18,7 +18,8 @@ holding `[TASK-123]`, saves them as a numbered run, and hands them to the agent 
 - **Readability first.** Clear types, small modules with one job, plain code over clever code. No comments that
   narrate; add one only for a non-obvious why.
 - **Small pull requests**, one thing each, under about 500 lines.
-- **Never name other companies' products** in code, docs, commits or pull requests.
+- **Never name other companies' products** in code, docs, commits or pull requests. The one exception: docs may name
+  the app frameworks Replay supports and their tools, such as React Native, Expo and Metro.
 - Parse anything from outside (files, JSON, tools, agents) with a zod schema; no `any`, no casts on outside data.
 - Tools run with `execFile` or `spawn`, never through a shell; a tag only reaches a predicate after `parseTag`.
 - Replay only launches apps on its own simulator, and every process it starts stops on every exit path.

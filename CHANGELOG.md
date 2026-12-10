@@ -9,6 +9,7 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Added
 
+- A React Native section in the README: run from the app's folder, start Metro first, and what a run captures.
 - A crash from an exception nothing caught names its reason, from the simulator's log: `The app crashed: Error: boom
   at …` for a JavaScript error, or `*** -[__NSArrayM objectAtIndex:]: index 5 beyond bounds [0 .. 2] at …`, not
   only `EXC_CRASH`.

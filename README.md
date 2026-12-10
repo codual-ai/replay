@@ -232,6 +232,22 @@ file Replay uses its defaults.
 
 Replay checks the file before building and names each field it can't use.
 
+## React Native
+
+Run Replay from your app's folder, the one with `package.json`. It builds the Xcode project in `ios/` (set
+`iosFolder` in `replay.json` for another folder), and keeps `.replay/` and `replay.json` beside `package.json`, so
+debug logs can go in your JavaScript and TypeScript files.
+
+- **Start Metro first** (`npx react-native start`). Replay builds the debug configuration, which loads your
+  JavaScript from Metro; without it the app opens on the red "No script URL provided" screen and your JavaScript
+  never loads.
+- **`console.log` lines holding the tag are captured**, as `log` lines: `console.log("[TASK-123] total:", total)`.
+- **`fetch` requests are in the network log**, and with an `analytics` section in `replay.json`, the events they
+  send are read from them. The app's requests to Metro, on `localhost:8081` by default, are there too.
+- **A JavaScript error doesn't crash a debug build.** The app shows the red error screen and keeps running, so the
+  run doesn't end as crashed. The error's message is captured only when it holds the tag, so log errors with
+  the tag where you catch them.
+
 ## Where things go
 
 In your app's folder:
