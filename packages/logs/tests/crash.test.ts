@@ -12,7 +12,13 @@ import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
 const APP_PATH = "/build/Shop.app";
 const noSymbols: Symbolicate = async () => undefined;
 const UDID = "SIM-1";
-const quitApp: AppRun = { ...FIXTURE_CRASH, udid: UDID, appPath: APP_PATH, ending: "exited" };
+const quitApp: AppRun = {
+  ...FIXTURE_CRASH,
+  udid: UDID,
+  appPath: APP_PATH,
+  ending: "exited",
+  quitByReplay: false,
+};
 const logShow = ["xcrun", "simctl", "spawn", UDID, "log", "show"];
 const segfaultLine = JSON.stringify({
   eventMessage: `[app<com.example.shop>:4242] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:signal(2) code:SIGSEGV(11)>>.`,
@@ -204,6 +210,28 @@ describe("deciding how the app's run ended", () => {
     }
     await fakeTools([{ call: logShow, stdout: `${status("domain:exit(1) code:0")}\n` }]);
     expect(await appOutcome(quitApp, {})).toEqual({ kind: "decided", outcome: { kind: "exited" } });
+  });
+
+  it("counts a SIGTERM as Replay's quit only when the app still ran as Replay quit it, as on iOS 27", async () => {
+    const sigterm = JSON.stringify({
+      eventMessage:
+        "[app<com.example.shop>:4242] Process exited: <RBSProcessExitContext| specific, status:<RBSProcessExitStatus| domain:signal(2) code:SIGTERM(15)>>.",
+    });
+    for (const ending of ["stopped", "timed-out"] as const) {
+      await fakeTools([{ call: logShow, stdout: `${sigterm}\n` }]);
+      const quit = { ...quitApp, ending, quitByReplay: true };
+      expect(await appOutcome(quit, {})).toEqual({ kind: "decided", outcome: { kind: ending } });
+    }
+    // The app stopped itself after capture ended, before Replay quit it.
+    await fakeTools([{ call: logShow, stdout: `${sigterm}\n` }]);
+    expect(await appOutcome({ ...quitApp, ending: "stopped" }, {})).toEqual({
+      kind: "decided",
+      outcome: {
+        kind: "unclear",
+        reason:
+          "The simulator's log names an exit that is neither a crash nor a normal exit (signal SIGTERM).",
+      },
+    });
   });
 
   it("calls an app that quit on its own exited only when the log says the exit was voluntary", async () => {

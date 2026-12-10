@@ -3,10 +3,14 @@ import { z } from "zod";
 import { parseJson } from "../json.js";
 import { toolOutput } from "../tool-output.js";
 
-/** How an app's process ended: from a crash signal, a recognised normal exit, or the log doesn't say. */
+/**
+ * How an app's process ended: from a crash signal, a recognised normal exit, SIGTERM, or the log doesn't say. SIGTERM
+ * is what quitting an app sends on newer systems, such as iOS 27, but an app can also send it to itself as it fails.
+ */
 export type ProcessEnd =
   | { kind: "crashed"; signal: string }
   | { kind: "not-crashed" }
+  | { kind: "terminated" }
   | { kind: "unknown"; reason: string };
 
 const UNSAID: ProcessEnd = {
@@ -56,20 +60,22 @@ function exitMessage(lines: readonly string[]): string | undefined {
   return undefined;
 }
 
-// SpringBoard logs how each app process ended, such as `domain:signal(2) code:SIGTRAP(5)` for a crash, or
-// `domain:frontboard(10) code:force-quit(0xfbfbfbfb)` when quit, or `domain:exit(1) code:0` on a normal exit; a
-// redacted status reads `<private>`, and an app that quits on its own may log `<RBSProcessExitContext| voluntary>` with no status.
+// SpringBoard logs how each app process ended, such as `domain:signal(2) code:SIGTRAP(5)` for a crash,
+// `domain:frontboard(10) code:force-quit(0xfbfbfbfb)` or `domain:signal(2) code:SIGTERM(15)` when quit, or
+// `domain:exit(1) code:0` on a normal exit; a redacted status reads `<private>`, and an app that quits on its own may
+// log `<RBSProcessExitContext| voluntary>` with no status.
 const EXIT_STATUS = /status:<RBSProcessExitStatus\| domain:(\w+)\(\d+\) code:([\w-]+)(?:\(\w+\))?>/;
 
 /**
- * Crashed for a crash signal, not crashed for a known normal exit or an explicitly voluntary one, and unknown for
- * anything else.
+ * Crashed for a crash signal, not crashed for a known normal exit or an explicitly voluntary one, terminated for
+ * SIGTERM, and unknown for anything else.
  */
 function endFrom(message: string): ProcessEnd {
   const [, domain, code] = EXIT_STATUS.exec(message) ?? [];
   if (domain === undefined || code === undefined)
     return isVoluntaryExit(message) ? { kind: "not-crashed" } : UNSAID;
   if (isCrash(domain, code)) return { kind: "crashed", signal: code };
+  if (isSigterm(domain, code)) return { kind: "terminated" };
   if (isNormalExit(domain, code)) return { kind: "not-crashed" };
   return {
     kind: "unknown",
@@ -91,6 +97,7 @@ const CRASH_SIGNALS: ReadonlySet<string> = new Set([
   "SIGTRAP",
 ]);
 const isCrash = (domain: string, code: string) => domain === "signal" && CRASH_SIGNALS.has(code);
+const isSigterm = (domain: string, code: string) => domain === "signal" && code === "SIGTERM";
 
 /** Exits, as `domain:code`, that mean the app wasn't a crash: it exited cleanly, or was quit. */
 const NORMAL_EXITS: ReadonlySet<string> = new Set(["exit:0", "frontboard:force-quit"]);

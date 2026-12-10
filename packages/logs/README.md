@@ -43,7 +43,8 @@ Call `launchOutcome` once the app's process has ended. `pid` is the launched pro
 `.app` on this Mac, and the two times are milliseconds since 1970. It reads the simulator's log, and for a crash
 the simulator's crash report from `~/Library/Logs/DiagnosticReports`. The outcome's `kind` is one of:
 
-- `not-crashed`: the log names a clean exit (status 0), a force-quit or a voluntary exit.
+- `not-crashed`: the log names a clean exit (status 0), a force-quit, a voluntary exit, or SIGTERM after you quit
+  the app yourself (`quitByCaller: true`).
 - `crashed`: the process died of a crash signal, such as `SIGSEGV`. `report` holds a `summary` (the exception, what
   Swift's runtime said stopped the app as `failure`, the library function it crashed inside as `crashedInside`,
   the time and up to eight of the app's own frames, without the compiler's) and the report's whole `text`, or the

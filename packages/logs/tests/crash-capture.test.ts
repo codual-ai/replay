@@ -148,6 +148,18 @@ describe("capturing a crash", () => {
     expect(formatForAgent(folder, stopped)).not.toMatch(/crash/i);
   });
 
+  it("counts a SIGTERM as Replay's quit only when the app still ran as Replay quit it, as on iOS 27", async () => {
+    const { folder, replies } = await buildableApp();
+    const sigterm = "domain:signal(2) code:SIGTERM(15)";
+    await fakeTools([...replies, ...quittingApp(sigterm, { hangMs: 60_000 })]);
+    expect((await recordLaunch(folder, tag, { seconds: 0.5 })).outcome).toEqual({ kind: "timed-out" });
+    await fakeTools([...replies, ...quittingApp(sigterm)]);
+    expect((await recordLaunch(folder, tag)).outcome).toEqual({
+      kind: "unclear",
+      reason: "The simulator's log names an exit that is neither a crash nor a normal exit (signal SIGTERM).",
+    });
+  });
+
   it("checks for a crash when simctl names the app's process only as Replay stops it", async () => {
     const { folder, replies } = await buildableApp();
     const namedOnStop = { stdout: "", hangMs: 60_000, stdoutOnStop: `${BUNDLE_ID}: ${PID}\n` };

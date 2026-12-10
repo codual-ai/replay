@@ -14,6 +14,7 @@ const launchSchema: z.ZodType<AppLaunch> = z
   })
   .refine((launch) => launch.launchedAt <= launch.exitedAt, { path: ["exitedAt"] });
 const optionsSchema = z.object({
+  quitByCaller: z.boolean().optional(),
   reportWaitMs: z.number().nonnegative().optional(),
   reportsFolder: z.string().min(1).optional(),
 });

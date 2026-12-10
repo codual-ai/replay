@@ -40,7 +40,7 @@ interface Capture {
 }
 
 /** What capturing returned, and the app's process and how its run ended, once the app has quit. */
-export type Launched<T> = { result: T } & Pick<AppRun, "pid" | "launchedAt" | "ending">;
+export type Launched<T> = { result: T } & Pick<AppRun, "pid" | "launchedAt" | "ending" | "quitByReplay">;
 
 /**
  * Launches the app with its output captured while `capturing` runs; the app exiting or the log stopping aborts it.
@@ -65,11 +65,16 @@ export async function captureLaunch<T>(
     },
     { environment },
   );
-  // Once the app has quit, the screen is the home screen, not the app's.
-  void launch.exited.then(() => screenshots.stop());
+  let hasExited = false;
+  void launch.exited.then(() => {
+    hasExited = true;
+    // Once the app has quit, the screen is the home screen, not the app's.
+    void screenshots.stop();
+  });
   onStatus?.(`Showing lines with [${tag}].`);
   const ending = new AbortController();
   let finished: Pick<Launched<T>, "result" | "ending">;
+  let quitByReplay = false;
   try {
     const captured = capturing({
       simulator,
@@ -104,12 +109,14 @@ export async function captureLaunch<T>(
   } finally {
     ending.abort();
     await screenshots.stop();
+    // Stopping the launch quits the app with SIGTERM; read just before, so it was Replay's quit only if it still ran.
+    quitByReplay = !hasExited;
     await launch.stop(hurry);
     // The app may well have quit already.
     await simulator.terminate(bundleId).catch(() => undefined);
   }
   // Read only now: simctl names the process as it exits, which may be while it is being stopped.
-  return { ...finished, pid, launchedAt };
+  return { ...finished, pid, launchedAt, quitByReplay };
 }
 
 /** How capture ended, as the race in `captureLaunch` saw it. */

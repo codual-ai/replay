@@ -80,6 +80,15 @@ describe("asking whether a launched app crashed", () => {
     }
   });
 
+  it("says the app didn't crash for a SIGTERM only when the caller quit it", async () => {
+    await processEnds("domain:signal(2) code:SIGTERM(15)");
+    expect(await launchOutcome(launch, { quitByCaller: true })).toEqual({ kind: "not-crashed" });
+    expect(await launchOutcome(launch)).toEqual({
+      kind: "unclear",
+      reason: "The simulator's log names an exit that is neither a crash nor a normal exit (signal SIGTERM).",
+    });
+  });
+
   it("says it is unclear, never that the app didn't crash, for an exit that is neither", async () => {
     await processEnds("domain:signal(2) code:SIGKILL(9)");
     expect(await launchOutcome(launch)).toEqual({

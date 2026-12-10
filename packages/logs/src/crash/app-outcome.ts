@@ -23,6 +23,8 @@ export interface AppRun {
   launchedAt: number;
   exitedAt: number;
   ending: CaptureEnding;
+  /** The app still ran when Replay quit it, so a SIGTERM exit was Replay's quit. */
+  quitByReplay: boolean;
 }
 
 /** How the run ended, or a crash whose report was found and still has to be saved with the run. */
@@ -45,7 +47,7 @@ export async function appOutcome(app: AppRun, options: LaunchOutcomeOptions): Pr
   if (app.pid === undefined) return unknown("simctl didn't name the app's process.");
   let outcome: LaunchOutcome;
   try {
-    outcome = await launchOutcome({ ...app, pid: app.pid }, options);
+    outcome = await launchOutcome({ ...app, pid: app.pid }, { ...options, quitByCaller: app.quitByReplay });
   } catch (error) {
     return unknown(errorText(error));
   }

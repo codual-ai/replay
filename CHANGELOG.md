@@ -54,6 +54,8 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 ### Fixed
 
+- A run on iOS 27 no longer ends as "Couldn't tell whether the app crashed": quitting the app there logs SIGTERM,
+  which counts as a quit when Replay quit the app. A SIGTERM the app got any other way stays unclear.
 - Event checks: a note that can't hide events, such as "Run 3 made no requests.", no longer makes a check unsure,
   and a check that might be met by events that weren't recorded is unsure, not failed.
 - Event checks: an event whose checked value is known to differ no longer counts as a possible match because another
@@ -79,6 +81,7 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 
 - `lastSystemLogLines` on `@codual/replay/crash`: the last lines an ended app wrote to the system log (`Logger`,
   `os_log`, `NSLog`), to add to `crashSummary`'s `lastLines`.
+- `quitByCaller` for `launchOutcome`: say you quit the app yourself, so a SIGTERM exit counts as that quit.
 
 ### Changed in the library
 

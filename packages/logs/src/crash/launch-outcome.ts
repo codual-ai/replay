@@ -30,8 +30,9 @@ export type LaunchCrashReport =
 
 /**
  * Whether a launched app crashed. `not-crashed` is said only when the simulator's log names a clean exit (status
- * 0), a force-quit or a voluntary exit; `unclear` means the log was read and names no exit, or one that is neither
- * that nor a crash signal, such as SIGKILL or a non-zero status; `unknown` means the check couldn't run or finish.
+ * 0), a force-quit, a voluntary exit, or SIGTERM after the caller quit the app; `unclear` means the log was read and
+ * names no exit, or one that is neither that nor a crash signal, such as SIGKILL, a non-zero status or a SIGTERM the
+ * caller didn't send; `unknown` means the check couldn't run or finish.
  */
 export type LaunchOutcome =
   | { kind: "not-crashed" }
@@ -44,6 +45,8 @@ export interface LaunchOutcomeOptions {
   signal?: AbortSignal | undefined;
   /** Told once, when the app crashed and its report is being waited for; what it throws is ignored. */
   onStatus?: ((text: string) => void) | undefined;
+  /** The caller quit the app while it still ran, as with `simctl terminate`, so a SIGTERM exit was that quit; false unless given. */
+  quitByCaller?: boolean | undefined;
   /** How long to wait for a crash's report to be written, in milliseconds; 60,000 unless given. */
   reportWaitMs?: number | undefined;
   /** Where the simulator writes crash reports; `~/Library/Logs/DiagnosticReports` unless given. */
@@ -52,6 +55,9 @@ export interface LaunchOutcomeOptions {
 
 // The simulator writes a crash report some seconds after the crash; it took 25 seconds on a real run.
 const REPORT_WAIT_MS = 60_000;
+// A SIGTERM the caller didn't send may be the app stopping itself as it fails.
+const UNSENT_SIGTERM =
+  "The simulator's log names an exit that is neither a crash nor a normal exit (signal SIGTERM).";
 /** Why the crash wasn't checked when `signal` aborted first. */
 export const STOPPED_BEFORE_CHECK = "The crash check was stopped before it finished.";
 
@@ -85,6 +91,8 @@ export async function launchOutcome(
   }
   if (end.kind === "unknown") return { kind: "unclear", reason: end.reason };
   if (end.kind === "not-crashed") return end;
+  if (end.kind === "terminated")
+    return options.quitByCaller ? { kind: "not-crashed" } : { kind: "unclear", reason: UNSENT_SIGTERM };
   try {
     options.onStatus?.(`The app crashed (${end.signal}); waiting for its crash report…`);
   } catch {
