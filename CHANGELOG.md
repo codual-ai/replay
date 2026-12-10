@@ -84,7 +84,9 @@ The `replay` command, not published yet. It will ship in `@codual/replay`.
 - First-run mistakes get one plain sentence: an unknown option, a folder that isn't there, a Mac without Xcode, or a
   folder with no app. Every command shows its help for `--help` or `-h`.
 
-### Added to the library
+## @codual/replay 0.1.3
+
+### Added
 
 - `startNetworkCapture` in `@codual/replay/crash` records the requests of an app you launch on a simulator, and
   `crashSummary` takes them as `networkCalls`: the summary shows the app's last five requests and what came back,
