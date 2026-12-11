@@ -1,6 +1,6 @@
 {
   "name": "@codual/replay",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Codual Replay: the replay command and its library. Record and replay steps in your mobile app on the simulator, capture its tagged log lines, and check whether a launch crashed.",
   "repository": {
     "type": "git",
@@ -56,7 +56,7 @@
     "prepack": "pnpm build && node -e \"for (const f of ['LICENSE','NOTICE']) fs.copyFileSync('../../' + f, f)\""
   },
   "dependencies": {
-    "@codual/runner": "0.6.0",
+    "@codual/runner": "0.7.1",
     "@modelcontextprotocol/sdk": "1.32.2",
     "zod": "4.6.7"
   }
