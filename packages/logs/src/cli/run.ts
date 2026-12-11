@@ -174,6 +174,9 @@ function writeRecorded(folder: string, name: StepName, { run, saved, cutShort }:
 /** The command that replays the steps, run from here, with the folder quoted for the shell when it needs to be. */
 export function replayCommand(tag: Tag, folder: string, name: StepName): string {
   const here = path.relative(process.cwd(), folder);
+  if (tag.startsWith("-")) {
+    return `replay run --steps ${name} -- ${tag}${here === "" ? "" : ` ${shellQuote(here)}`}`;
+  }
   return `replay run ${tag}${here === "" ? "" : ` ${shellQuote(here)}`} --steps ${name}`;
 }
 

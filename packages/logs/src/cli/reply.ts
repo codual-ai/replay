@@ -48,7 +48,11 @@ const VERSION_FLAGS: ReadonlySet<string> = new Set(["--version", "-v"]);
 
 export type Reply = { ok: true; text: string } | { ok: false; error: string };
 
-export const asksForHelp = (args: readonly string[]) => args.some((arg) => arg === "--help" || arg === "-h");
+export const asksForHelp = (args: readonly string[]) => {
+  const endOfOptions = args.indexOf("--");
+  const options = endOfOptions < 0 ? args : args.slice(0, endOfOptions);
+  return options.some((arg) => arg === "--help" || arg === "-h");
+};
 
 /** What the command prints for its arguments; with none, it shows the help. */
 export function reply(args: readonly string[], version: string): Reply {

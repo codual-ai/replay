@@ -18,9 +18,18 @@ describe("replay run", () => {
     const command = (folder: string) =>
       replayCommand(parseTag("TASK-1"), path.resolve(folder), parseStepName("deck"));
     expect(command(".")).toBe("replay run TASK-1 --steps deck");
-    expect(command("../MyApp")).toBe("replay run TASK-1 ../MyApp --steps deck");
-    expect(command("../My App")).toBe("replay run TASK-1 '../My App' --steps deck");
-    expect(command("../Bob's App")).toBe(`replay run TASK-1 '../Bob'\\''s App' --steps deck`);
+    expect(command("../MyApp")).toBe(
+      `replay run TASK-1 ${path.sep === "/" ? "../MyApp" : "'..\\MyApp'"} --steps deck`,
+    );
+    expect(command("../My App")).toBe(`replay run TASK-1 '..${path.sep}My App' --steps deck`);
+    expect(command("../Bob's App")).toBe(`replay run TASK-1 '..${path.sep}Bob'\\''s App' --steps deck`);
+  });
+
+  it("puts a dash-prefixed tag after the option delimiter", () => {
+    const command = (folder: string) =>
+      replayCommand(parseTag("-demo"), path.resolve(folder), parseStepName("deck"));
+    expect(command(".")).toBe("replay run --steps deck -- -demo");
+    expect(command("../My App")).toBe(`replay run --steps deck -- -demo '..${path.sep}My App'`);
   });
 });
 
