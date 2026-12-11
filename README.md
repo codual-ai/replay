@@ -190,7 +190,7 @@ replay logs add TASK-123 Sources/CartView.swift:42 total --expression cart.total
 let _ = print("[TASK-123] total: \(cart.total)") // replay-log:3f9a01c27be4d590
 ```
 
-Replay writes the line in the file's own language: Swift, Kotlin, Java, JavaScript or TypeScript. `replay logs
+Replay writes the line in the file's own language: Swift, Kotlin, Java, JavaScript, TypeScript or Dart. `replay logs
 remove` deletes a line only if it is still exactly as Replay wrote it. A line you edited since is left in place
 and listed for you to remove by hand.
 
