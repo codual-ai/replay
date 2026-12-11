@@ -1,8 +1,10 @@
 # Codual Replay
 
 Replay shows your coding agent what your mobile app does while it runs. You tag the log lines for a task. Replay
-builds the app, runs it on a simulator of its own and saves only the tagged lines, so your agent reads them and
-nobody copies logs by hand.
+builds the app, runs it on a simulator of its own and saves the tagged lines, so your agent reads them and nobody
+copies logs by hand. A launched run can also save screenshots, the requests the app made (with secrets and personal
+data it recognizes hidden) and the crash report when the app crashed. Runs stay in your app's `.replay` folder,
+and Replay keeps them out of git ([Where things go](#where-things-go)).
 
 ```swift
 print("[TASK-123] cart total: \(total)")
@@ -66,11 +68,11 @@ replay --help
 | `--url <text>` | `network` | None | Shows only requests whose address holds the text. |
 | `--status <code or class>` | `network` | None | Shows only requests that got this status, such as `404`, or class, such as `4xx`. |
 | `--method <method>` | `network` | None | Shows only requests with this method, such as `POST`. |
-| `--json` | `network`, `events` | Off | Prints the matching requests or events in full, one JSON line each. |
+| `--json` | `network`, `events` | Off | Prints the matching requests or events in full, one JSON line each. Not with `--list`. |
 | `--name <text>` | `events` | None | Shows only events whose name holds the text. |
 | `--list` | `events` | Off | Shows one line per event in time order, with its properties shortened. |
 | `--expect <file>` | `events` | None | Checks the events instead of showing them: each check passes or fails with a sentence, and the command fails when any fails. Goes without `--list`, `--json` and `--name`. |
-| `--no-network` | `logs <tag>`, `run` | Recording on | Leaves out the app's requests for this run. |
+| `--no-network` | `logs <tag>`, `run` | Recording on | Leaves out the app's requests for this run. Not with `--attach`, which records none. |
 | `--expression <code>` | `logs add` | None | Code whose value the debug log prints. |
 | `--help`, `-h` | Every command | | Shows the help. |
 | `--version`, `-v` | `replay` alone | | Shows the version. |
@@ -119,7 +121,7 @@ If your agent can't find `replay`, use its full path, which `which replay` print
 | `get_network(run, urlContains?, status?, method?, request?)` | Lists a run's requests, at most 200, filtered; with `request`, shows that one in full, bodies included. |
 | `get_events(run, nameContains?, list?, checks?)` | Shows a run's analytics events grouped by name with counts, or one line each with `list`, at most 200 lines; with `checks` (as in a checks file), says pass, FAIL or UNSURE for each. |
 | `start_recording(tag, name)`, `stop_recording()` | Starts and saves a recording of steps. |
-| `describe_screen()`, `tap(name, confirm?)`, `type_text(text)`, `swipe(direction, name?, confirm?)` | Reads the screen or acts on it, and records the step. |
+| `describe_screen()`, `tap(name, confirm?)`, `type_text(text)`, `swipe(direction, name?, confirm?)` | Reads the screen, or acts on it and records the step. |
 | `start_sign_in()`, `password_step()` | Mark where the user signs in. |
 | `add_debug_log(tag, file, line, expression?, message?)`, `list_debug_logs(tag?)`, `remove_debug_logs(tag?)` | Adds, lists and removes debug logs. |
 
@@ -159,7 +161,8 @@ send or sign out. To do it anyway, record the step with `--confirm`. The word li
 
 ## Signing in
 
-Replay never types, saves or sees a password. Send `password` while recording and Replay asks:
+Replay won't type into a password field, and the steps never hold a password you enter as below. Send `password`
+while recording and Replay asks:
 
 ```text
 Sign in on the simulator. When you're fully signed in, press Enter.
@@ -251,7 +254,7 @@ In your app's folder:
 | Path | What it holds | In git |
 | --- | --- | --- |
 | `replay.json` | The project's settings. | Commit it. |
-| `.replay/steps/<name>.json` | Recorded steps. | Commit it with the bug. |
+| `.replay/steps/<name>.json` | Recorded steps, with any text typed through Replay. | Commit it with the bug, once you've read it. |
 | `.replay/debug-logs.json` | The debug logs Replay added. | Not ignored by Replay. |
 | `.replay/runs/<n>.log` | A run's tagged lines. | Kept out. |
 | `.replay/runs/<n>/` | A launched run's screenshots (`first-log.png`, `end.png`), its requests (`network.jsonl`, secrets hidden), and `crash.ips` when the app crashed. | Kept out. |
@@ -259,8 +262,8 @@ In your app's folder:
 | `.replay/compare/<a>-<b>.png` | Two runs' screenshots side by side. | Kept out. |
 
 Replay keeps `runs`, `screenshots` and `compare` out of git with a `.gitignore` in each folder. They show your
-app's screens, and a crash report names your Mac's user. To stop tracking pictures committed earlier, run
-`git rm -r --cached .replay/screenshots .replay/compare`.
+app's screens, and a crash report names your Mac's user. To stop tracking files committed earlier, run
+`git rm -r --cached --ignore-unmatch .replay/runs .replay/screenshots .replay/compare`.
 
 On your Mac:
 
