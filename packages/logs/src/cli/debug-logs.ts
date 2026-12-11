@@ -9,7 +9,7 @@ import {
   parseTag,
   removalReport,
   removeDebugLogs,
-} from "@codual/replay";
+} from "../index.js";
 import { readPositionals } from "./positionals.js";
 
 const PLACE = /^(.+):(\d+)$/;

@@ -15,7 +15,7 @@ import {
   startRecording,
   stepCount,
   type Tag,
-} from "@codual/replay";
+} from "../index.js";
 import { resolveAppFolder } from "./app-folder.js";
 import { parseRecordLine, RECORD_HELP } from "./record-line.js";
 import { writeSavedRun } from "./saved-run.js";

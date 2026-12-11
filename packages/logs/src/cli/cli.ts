@@ -29,7 +29,7 @@ if (runCommand !== undefined && !asksForHelp(rest)) {
     process.exitCode = 1;
   });
 } else {
-  const packageText = await readFile(new URL("../package.json", import.meta.url), "utf8");
+  const packageText = await readFile(new URL("../../package.json", import.meta.url), "utf8");
   const result = reply(process.argv.slice(2), packageSchema.parse(JSON.parse(packageText)).version);
   if (result.ok) {
     process.stdout.write(`${result.text}\n`);

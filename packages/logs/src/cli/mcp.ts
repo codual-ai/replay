@@ -1,6 +1,6 @@
-import { DEBUG_LOOP, registerTools } from "@codual/replay";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { DEBUG_LOOP, registerTools } from "../index.js";
 import { resolveAppFolder } from "./app-folder.js";
 import { readPositionals } from "./positionals.js";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HELP, reply } from "../src/reply.js";
+import { HELP, reply } from "../../src/cli/reply.js";
 
 const VERSION = "1.2.3";
 

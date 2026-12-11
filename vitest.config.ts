@@ -4,7 +4,7 @@ export default defineConfig({
   // Workspace packages resolve to their sources, so tests run without building them first.
   ssr: { resolve: { conditions: ["codual-replay-source"] } },
   test: {
-    include: ["packages/*/tests/**/*.test.ts", "apps/*/tests/**/*.test.ts"],
+    include: ["packages/*/tests/**/*.test.ts"],
     // Times of day print in local time; one zone keeps the expected text the same on every machine.
     env: { TZ: "UTC" },
     unstubEnvs: true,

@@ -1,12 +1,5 @@
 import { parseArgs } from "node:util";
-import {
-  ATTACH_NOTE,
-  displayLine,
-  type LogLine,
-  parseTag,
-  recordAttached,
-  recordLaunch,
-} from "@codual/replay";
+import { ATTACH_NOTE, displayLine, type LogLine, parseTag, recordAttached, recordLaunch } from "../index.js";
 import { resolveAppFolder } from "./app-folder.js";
 import { debugLogs, isDebugLogCommand } from "./debug-logs.js";
 import { writeSavedRun } from "./saved-run.js";

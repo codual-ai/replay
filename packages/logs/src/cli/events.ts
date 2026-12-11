@@ -9,7 +9,7 @@ import {
   parseRunRef,
   readEventChecks,
   readEvents,
-} from "@codual/replay";
+} from "../index.js";
 import { resolveAppFolder } from "./app-folder.js";
 
 /**

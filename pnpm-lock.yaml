@@ -21,18 +21,6 @@ importers:
         specifier: 5.0.5
         version: 5.0.5(@types/node@22.20.5)(vite@8.4.0(@types/node@22.20.5))
 
-  apps/cli:
-    dependencies:
-      '@codual/replay':
-        specifier: workspace:*
-        version: link:../../packages/logs
-      '@modelcontextprotocol/sdk':
-        specifier: 1.32.2
-        version: 1.32.2(zod@4.6.7)
-      zod:
-        specifier: 4.6.7
-        version: 4.6.7
-
   packages/logs:
     dependencies:
       '@codual/runner':

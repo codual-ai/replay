@@ -1,5 +1,5 @@
 import path from "node:path";
-import { outcomeLine, type Run, runPath, runTitle } from "@codual/replay";
+import { outcomeLine, type Run, runPath, runTitle } from "../index.js";
 
 /** Tells the user where the run was saved, how it ended when that is news, and its notes. */
 export function writeSavedRun(folder: string, run: Run): void {

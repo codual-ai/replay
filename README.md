@@ -18,30 +18,22 @@ replay logs TASK-123 path/to/MyApp
 
 ## Status
 
-Early. The library, [`@codual/replay`](packages/logs/README.md) 0.1.0, is on npm. The `replay` command isn't yet:
-run it from a clone (below). At launch the command will ship in `@codual/replay` too.
+Early. The `replay` command and its library, [`@codual/replay`](packages/logs/README.md), are on npm as one package.
 
 ## What you need
 
 - macOS with Xcode and an iOS simulator runtime.
-- Node.js 22.12 or later, and pnpm.
+- Node.js 22.12 or later.
 - Your app's folder, with one `.xcworkspace` or one `.xcodeproj` in it, or in its `ios` folder (name another folder
   with `iosFolder` in `replay.json`).
 - One scheme in the app, or one named like the project.
 
-## Run it from a clone
+## Install
 
 ```sh
-git clone https://github.com/codual-ai/replay.git
-cd replay
-pnpm install
-pnpm build
-alias replay="node $PWD/apps/cli/dist/cli.js"
-
+npm install -g @codual/replay
 replay --help
 ```
-
-The alias lasts until you close the terminal. Add it to your shell profile to keep it.
 
 ## Commands
 
@@ -110,11 +102,13 @@ With `--attach`, Replay sees no `print()` lines: an app run in Xcode prints to X
 
 ## Use it from your coding agent
 
-Add this command to your coding agent's MCP settings. Use full paths; the alias doesn't work there.
+Add this command to your coding agent's MCP settings, with the full path to your app:
 
 ```sh
-node /path/to/replay/apps/cli/dist/cli.js mcp /path/to/MyApp
+replay mcp /path/to/MyApp
 ```
+
+If your agent can't find `replay`, use its full path, which `which replay` prints.
 
 | Tool | What it does |
 | --- | --- |
@@ -203,13 +197,15 @@ refuses the line after an `if`, `else`, `for`, `while`, `when`, `switch` or `gua
 `{`, `}` or `;`. These are cheap checks, not a parser.
 
 To stop a commit while debug logs remain, put this in `.git/hooks/pre-commit` and make it executable. A hook
-can't see the alias, so use the full path. It checks the current folder, so your app must be at the root of its
+checks the current folder, so your app must be at the root of its
 repository. Replay never installs hooks itself.
 
 ```sh
 #!/bin/sh
-exec node /path/to/replay/apps/cli/dist/cli.js logs check
+exec replay logs check
 ```
+
+If the hook can't find `replay`, use its full path, which `which replay` prints.
 
 ## Project settings
 

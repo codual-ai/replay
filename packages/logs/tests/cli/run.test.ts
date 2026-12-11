@@ -1,8 +1,8 @@
 import path from "node:path";
-import { parseStepName, parseTag } from "@codual/replay";
 import { describe, expect, it } from "vitest";
-import { parseRecordLine } from "../src/record-line.js";
-import { replayCommand, run } from "../src/run.js";
+import { parseRecordLine } from "../../src/cli/record-line.js";
+import { replayCommand, run } from "../../src/cli/run.js";
+import { parseStepName, parseTag } from "../../src/index.js";
 
 describe("replay run", () => {
   it("takes a tag and exactly one of --record and --steps", async () => {

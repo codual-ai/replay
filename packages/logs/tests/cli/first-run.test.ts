@@ -3,7 +3,7 @@ import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { HELP } from "../src/reply.js";
+import { HELP } from "../../src/cli/reply.js";
 
 let folder = "";
 
@@ -17,7 +17,7 @@ afterEach(async () => {
 
 /** What `replay <args>` prints and how it exits, run in the test's folder. */
 function replay(...args: string[]) {
-  const cli = path.join(import.meta.dirname, "helpers", "run-cli.mjs");
+  const cli = path.join(import.meta.dirname, "..", "helpers", "run-cli.mjs");
   const flags = ["--experimental-strip-types", "--conditions=codual-replay-source", "--no-warnings", cli];
   return new Promise<{ stdout: string; stderr: string; exitCode: number | null }>((resolve) => {
     const running = execFile(process.execPath, [...flags, ...args], { cwd: folder }, (_, stdout, stderr) =>

@@ -2,8 +2,8 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { debugLogs, isDebugLogCommand } from "../src/debug-logs.js";
-import { logs } from "../src/logs.js";
+import { debugLogs, isDebugLogCommand } from "../../src/cli/debug-logs.js";
+import { logs } from "../../src/cli/logs.js";
 
 const SOURCE = 'struct TablesScreen: View {\n    var body: some View {\n        Text("Tables")\n    }\n}\n';
 let folder = "";

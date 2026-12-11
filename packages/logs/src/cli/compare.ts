@@ -1,5 +1,5 @@
 import { parseArgs } from "node:util";
-import { compareRuns, comparisonMarkdown, comparisonText, parseRunRef, parseTag } from "@codual/replay";
+import { compareRuns, comparisonMarkdown, comparisonText, parseRunRef, parseTag } from "../index.js";
 import { resolveAppFolder } from "./app-folder.js";
 
 /**

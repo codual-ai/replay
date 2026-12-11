@@ -1,10 +1,10 @@
 # @codual/replay
 
-Codual Replay's library. It records the steps that reach a bug in your mobile app on the simulator and replays
+Codual Replay: the `replay` command and its library. It records the steps that reach a bug in your mobile app on the simulator and replays
 them, captures the log lines you tagged, and checks whether a launch crashed.
 
-> **Status: early.** This package is the library today; the `replay` command isn't published yet and will ship
-> in this package. The API may change in any release. The crash check below is the part other tools use today.
+> **Status: early.** The API may change in any release. For the `replay` command, see the
+> [project's README](https://github.com/codual-ai/replay#readme). The crash check below is the part other tools use today.
 
 ## Install
 

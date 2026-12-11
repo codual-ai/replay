@@ -6,7 +6,7 @@ import {
   parseRunRef,
   parseStatusFilter,
   readNetwork,
-} from "@codual/replay";
+} from "../index.js";
 import { resolveAppFolder } from "./app-folder.js";
 
 /**
