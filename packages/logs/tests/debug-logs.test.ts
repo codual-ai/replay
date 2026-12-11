@@ -145,6 +145,33 @@ describe("adding a debug log", () => {
   });
 
   it.each([
+    ['"""', false],
+    ["'''", false],
+    ['"""', true],
+    ["'''", true],
+  ])("refuses a line inside a Dart %s multiline string (raw: %s)", async (quote, raw) => {
+    const opener = raw ? `r${quote}` : quote;
+    const ending = raw ? "\\" : "";
+    const text = `void pay() {\n  final text = ${opener}\ninside the literal\n${ending}${quote};\n  print(text);\n}\n`;
+    const folder = await project({ "cart.dart": text });
+    await expect(addDebugLog(folder, { tag, file: "cart.dart", line: 3 })).rejects.toThrow(
+      "Line 3 of cart.dart is inside a string",
+    );
+    expect(await read(folder, "cart.dart")).toBe(text);
+    await expect(addDebugLog(folder, { tag, file: "cart.dart", line: 5 })).resolves.toBeDefined();
+  });
+
+  it("refuses a Dart line still inside the outer block comment after the inner one closes", async () => {
+    const text = "void pay() {\n  /* outer /* inner */\n    outer content\n  */\n  charge();\n}\n";
+    const folder = await project({ "cart.dart": text });
+    await expect(addDebugLog(folder, { tag, file: "cart.dart", line: 3 })).rejects.toThrow(
+      "Line 3 of cart.dart is inside a comment",
+    );
+    expect(await read(folder, "cart.dart")).toBe(text);
+    await expect(addDebugLog(folder, { tag, file: "cart.dart", line: 5 })).resolves.toBeDefined();
+  });
+
+  it.each([
     ["a SwiftUI modifier", "Text(title)\n    .padding()\n", 2, 1],
     ["an else", "if ready {\n    go()\n}\nelse {\n    wait()\n}\n", 4, 5],
     ["a call's arguments", "let view = Card(\n    title: title,\n    detail: detail\n)\n", 3, 1],
@@ -265,7 +292,7 @@ describe("where debug logs may go", () => {
       "Nul.swift isn't a text file.",
     );
     await expect(addDebugLog(folder, { tag, file: "notes.md", line: 1 })).rejects.toThrow(
-      "notes.md isn't Swift, Kotlin, Java, JavaScript or TypeScript.",
+      "notes.md isn't Swift, Kotlin, Java, JavaScript, TypeScript or Dart.",
     );
   });
 });

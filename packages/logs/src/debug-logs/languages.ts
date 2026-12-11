@@ -66,18 +66,36 @@ const JAVASCRIPT: Language = {
       : `console.log("${escaped(label)}:", ${expression});`,
 };
 
+const DART: Language = {
+  constructs: [
+    lineComment,
+    blockComment({ nests: true }),
+    ...['"""', "'''"].map((opener) =>
+      quoted({ opener: `r${opener}`, closer: opener, spansLines: true, escapes: false }),
+    ),
+    ...['"""', "'''"].map((opener) => quoted({ opener, spansLines: true, escapes: true })),
+    ...['"', "'"].map((opener) =>
+      quoted({ opener: `r${opener}`, closer: opener, spansLines: false, escapes: false }),
+    ),
+    ...['"', "'"].map((opener) => quoted({ opener, spansLines: false, escapes: true })),
+  ],
+  statement: (label, expression) =>
+    `print("${escaped(label).replaceAll("$", "\\$")}${expression === undefined ? "" : `: \${${expression}}`}");`,
+};
+
 const LANGUAGES: ReadonlyMap<string, Language> = new Map([
   [".swift", SWIFT],
   [".kt", KOTLIN],
   [".kts", KOTLIN],
   [".java", JAVA],
+  [".dart", DART],
   ...[".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"].map(
     (extension) => [extension, JAVASCRIPT] as const,
   ),
 ]);
 
 /** The languages Replay adds debug logs to, as named to users. */
-export const LANGUAGE_NAMES = "Swift, Kotlin, Java, JavaScript or TypeScript";
+export const LANGUAGE_NAMES = "Swift, Kotlin, Java, JavaScript, TypeScript or Dart";
 
 /** The file's language by its extension, or undefined when Replay can't add debug logs to it. */
 export const languageOf = (file: string) => LANGUAGES.get(path.extname(file).toLowerCase());
