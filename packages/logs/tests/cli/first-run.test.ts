@@ -64,4 +64,12 @@ describe("replay, given --help or wrong arguments", () => {
     });
     expect(await readdir(folder)).toEqual([]);
   });
+
+  it("passes a dash-prefixed tag through -- instead of treating it as help", async () => {
+    expect(await replay("run", "--steps", "deck", "--", "-h", "MyAp")).toEqual({
+      stdout: "",
+      stderr: "There's no folder at MyAp.\n",
+      exitCode: 1,
+    });
+  });
 });

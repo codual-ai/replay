@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { HELP, reply } from "../../src/cli/reply.js";
+import { asksForHelp, HELP, reply } from "../../src/cli/reply.js";
 
 const VERSION = "1.2.3";
 
 describe("reply", () => {
+  it("only treats help flags before -- as options", () => {
+    expect(asksForHelp(["--help", "--"])).toBe(true);
+    expect(asksForHelp(["--", "--help"])).toBe(false);
+    expect(asksForHelp(["run", "--", "-h"])).toBe(false);
+  });
+
   it.each([[[]], [["--help"]], [["-h"]], [["logs", "--help"]], [["run", "TASK-1", "-h"]]])(
     "shows the help for %j",
     (args) => {
