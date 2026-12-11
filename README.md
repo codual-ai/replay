@@ -157,7 +157,8 @@ Each step is saved by what it acted on, never by a position. A replay waits up t
 element. It stops at the first step it can't do, saves a screenshot and taps nothing else in its place.
 
 Replay won't tap or swipe an element that looks risky: one that names a word such as delete, remove, pay, buy,
-send or sign out. To do it anyway, record the step with `--confirm`. The word list is English only.
+send or sign out. To do it anyway, record the step with `--confirm`. The word list covers English, Spanish, German,
+French, Portuguese and Turkish; in any other language a risky element is not recognized.
 
 ## Signing in
 
