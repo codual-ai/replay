@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { access, chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach } from "vitest";
@@ -133,3 +133,15 @@ export async function fakeTools(replies: readonly FakeReply[]): Promise<() => Pr
       .map((line) => JSON.parse(line));
   };
 }
+
+/** Building one of Replay's simulator libraries, as Xcode's compiler would: it writes the library. */
+export const compiles = {
+  call: ["xcrun", "--sdk", "iphonesimulator", "clang"],
+  writesLastArgument: "a library",
+};
+
+export const isThere = (file: string) =>
+  access(file).then(
+    () => true,
+    () => false,
+  );

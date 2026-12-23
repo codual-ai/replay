@@ -3,6 +3,13 @@
 All notable changes are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- `startScreenNames` asks an app launched on the simulator which view controllers it shows. `launchEnvironment` lets
+  it run alongside the network capture.
+
 ## @codual/replay 0.1.4 - 2026-12-10
 
 The first release with the `replay` command: `npm install -g @codual/replay` installs it with the library.

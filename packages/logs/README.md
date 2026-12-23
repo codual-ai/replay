@@ -106,6 +106,30 @@ back on one line, cut to 600 characters, with the spaces inside its strings kept
 out, oldest first, so a response never loses its request; they take at most 1,000 characters when printed lines
 follow. Secret headers and fields, personal data and `secrets` are hidden, as in a run's saved network log.
 
+## Which screens the app shows
+
+`startScreenNames` asks an app you launch on a simulator which view controllers it shows now, such as
+`HomeViewController`:
+
+```ts
+const screens = await startScreenNames();
+try {
+  // Launch the app with screens.environment added to its environment, then:
+  const hierarchy = await screens.ask(deviceId); // undefined when the app didn't answer within 3 seconds
+} finally {
+  await screens.stop(); // Removes its files once the app has quit.
+}
+```
+
+Like the network capture, the app loads a small library from Replay at launch, built with Xcode the first time. It
+does nothing until asked. With the network capture too, launch with
+`launchEnvironment(capture.environment, screens.environment)`, which keeps every library to load.
+`ask` gives the raw list UIKit prints, from the window's root view controller down; reading the name of the screen
+on top is up to you.
+
+Limits: simulator only, and the list comes from UIKit's `_printHierarchy`, which isn't public. If an iOS release
+removes it, `ask` gives `undefined` and the app runs as usual.
+
 ## What `redacted` hides
 
 `crashSummary` passes its whole text through `redacted`. Call `redacted(text, secrets)` yourself for other

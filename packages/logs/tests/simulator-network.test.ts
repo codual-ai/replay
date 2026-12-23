@@ -1,12 +1,11 @@
-import { access, readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 import { netlogLibrary } from "../src/network/ios/build-netlog.js";
 import { startSimulatorNetworkCapture } from "../src/network/ios/simulator-network-capture.js";
-import { fakeTools, tempFolder } from "./helpers/fake-tools.js";
+import { compiles, fakeTools, isThere, tempFolder } from "./helpers/fake-tools.js";
 
-const compiles = { call: ["xcrun", "--sdk", "iphonesimulator", "clang"], writesLastArgument: "a library" };
 const REQUEST = {
   startedAt: 1,
   durationMs: 2,
@@ -23,12 +22,6 @@ async function startedCapture() {
   await fakeTools([compiles]);
   return startSimulatorNetworkCapture();
 }
-
-const isThere = (file: string) =>
-  access(file).then(
-    () => true,
-    () => false,
-  );
 
 describe("the simulator's network library", () => {
   it("is built and signed for the simulator once, then taken from Replay's cache", async () => {
