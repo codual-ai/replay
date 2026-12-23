@@ -1,6 +1,6 @@
 {
   "name": "@codual/replay",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Codual Replay: the replay command and its library. Record and replay steps in your mobile app on the simulator, capture its tagged log lines, and check whether a launch crashed.",
   "repository": {
     "type": "git",
