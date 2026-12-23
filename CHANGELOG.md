@@ -7,8 +7,8 @@ and versions follow [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- `startScreenNames` asks an app launched on the simulator which view controllers it shows, and `launchEnvironment`
-  launches it with the network capture as well.
+- `startScreenNames` asks an app launched on the simulator which view controllers it shows. `launchEnvironment` lets
+  it run alongside the network capture.
 
 ## @codual/replay 0.1.4 - 2026-12-10
 
