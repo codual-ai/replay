@@ -42,6 +42,26 @@ describe("replay logs", () => {
     await expect(debugLogs(["check"], folder)).rejects.toThrow("still in the code");
   });
 
+  it("adds, finds, checks and removes a Dart log with a literal dollar and interpolated expression", async () => {
+    const original = "void pay(Cart cart) {\n  charge(cart);\n}\n";
+    const file = path.join(folder, "cart.dart");
+    await writeFile(file, original);
+    await debugLogs(["add", "CDL-2", "cart.dart:2", "total $USD", "--expression", "cart.total"], folder);
+    expect(await readFile(file, "utf8")).toContain(
+      `  print("[CDL-2] total \\$USD: \${cart.total}"); // replay-log:`,
+    );
+
+    await rm(path.join(folder, ".replay"), { recursive: true });
+    const stdout = vi.mocked(process.stdout.write);
+    stdout.mockClear();
+    await debugLogs(["list", "CDL-2"], folder);
+    expect(stdout.mock.calls.map(([chunk]) => chunk).join("")).toContain("CDL-2 · cart.dart:2");
+    await expect(debugLogs(["check"], folder)).rejects.toThrow("still in the code");
+    await debugLogs(["remove", "CDL-2"], folder);
+    expect(await readFile(file, "utf8")).toBe(original);
+    await expect(debugLogs(["check"], folder)).resolves.toBeUndefined();
+  });
+
   it.each([
     [["add", "CDL-2", "TablesScreen.swift"]],
     [["add", "CDL-2", "TablesScreen.swift:x"]],
